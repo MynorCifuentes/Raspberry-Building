@@ -62,7 +62,7 @@ Cuando la temperatura regrese a la normalidad
 ##Sistema de deteccion de gas o humo
 
 
-´´´mermeid
+```mermaid
 sequenceDiagram
     autonumber
     actor Sensor as Sensor Temp (DHT11)
@@ -89,4 +89,4 @@ sequenceDiagram
     Py->>FS: Lee "resultado.txt"
     Py->>DB: Guarda en colección 'arm64_results'
     Py->>Broker: Publica en 'edificio/arm64/resultados'
-´´´
+```
