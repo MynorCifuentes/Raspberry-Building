@@ -90,3 +90,13 @@ sequenceDiagram
     Py->>DB: Guarda en colección 'arm64_results'
     Py->>Broker: Publica en 'edificio/arm64/resultados'
 ```
+
+
+Asignación de Roles por Especialidad
+
+| Integrante | Rol Principal | Módulos y Responsabilidades Clave |
+| :--- | :--- | :--- |
+| **`@mynorcifuentes`** *(Coordinador)* | **Módulo ARM64 & Pipeline Técnico** | • Programación en Ensamblador AArch64 (`stats.s`, `Makefile`, depuración con GDB)[cite: 1].<br>• Integración del flujo completo: Python $\rightarrow$ `datos.txt` $\rightarrow$ ARM64 $\rightarrow$ `resultado.txt`[cite: 1].<br>• Revisión de Pull Requests, administración del tablero Kanban en GitHub Projects y supervisión del cronograma. |
+| **`@LauraAguilar99`** | **Frontend & Dashboard Web** | • Diseño y desarrollo del Dashboard Web interactivo (HTML/CSS/JS o framework visual)[cite: 1].<br>• Visualización de telemetría actual y gráficas históricas (Temperatura, Humedad, Gas, Distancia, Luz y ARM64)[cite: 1].<br>• Botonera de control remoto (Puerta, Luces AUTO/MANUAL, Ventilador, Silenciar alarma, Restablecer emergencia)[cite: 1]. |
+| **`@JosueTerre93`** | **Hardware, Electrónica & Maqueta** | • Construcción arquitectónica de la maqueta física (Entrada Principal, Área Interior y Zona de Emergencia)[cite: 1].<br>• Cableado e integración electrónica de sensores (DHT11/22, MQ-2, HC-SR04, LDR) y actuadores (Servomotor, Buzzer, Ventilador, LEDs)[cite: 1].<br>• Montaje del panel de control local (Pantalla LCD 16x2/20x4 y los 4 botones físicos) y lectura GPIO en Python[cite: 1]. |
+| **`@JosueOCordova`** | **Backend Python, MQTT & Cloud DB** | • Configuración y administración del clúster en MongoDB Atlas con las 5 colecciones obligatorias[cite: 1].<br>• Conexión al broker MQTT (EMQX) y gestión de suscripción/publicación en los 12 topics obligatorios[cite: 1].<br>• Lógica central en Python (`state_machine.py`): reglas de los estados `NORMAL`, `ADVERTENCIA` y `EMERGENCIA` |
