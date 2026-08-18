@@ -55,7 +55,7 @@ try:
             cliente_mqtt.publish(TOPIC_ESTADO, estado_global_actual)
 
             db ["events"].insert_one({
-                "Evento": "CAMBIO ESTADO",
+                "Evento": "CAMBIO DE ESTADO",
                 "Estado general": estado_global_actual,
                 "Estado temperatura": state_machine.estado_temperatura,
                 "Temperatura": f"Temperatura: {temp}°C, Humedad: {hum}%",

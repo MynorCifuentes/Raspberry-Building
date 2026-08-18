@@ -1,0 +1,60 @@
+import os
+
+BROKER_HOST = "broker.emqx.io"
+BROKER_PORT = 1883
+
+# Topics MQTT
+TOPICS = {
+    "sensor_temperatura": "edificio/sensores/temperatura",
+    "sensor_humedad":     "edificio/sensores/humedad",
+    "sensor_gas":         "edificio/sensores/gas",
+    "sensor_distancia":   "edificio/sensores/distancia",
+    "sensor_luz":         "edificio/sensores/luz",
+    "actuador_puerta":    "edificio/actuadores/puerta",
+    "actuador_luces":     "edificio/actuadores/luces",
+    "actuador_ventilador":"edificio/actuadores/ventilador",
+    "actuador_alarma":    "edificio/actuadores/alarma",
+    "estado_global":      "edificio/estado/global",
+    "control_remoto":     "edificio/control/remoto",
+    "arm64_resultados":   "edificio/arm64/resultados",
+}
+
+# 
+TOPIC_WILDCARD = "edificio/#"
+
+# Colecciones MongoDB
+COLECCIONES = {
+    "lecturas":     "sensor_readings",
+    "eventos":      "events",
+    "comandos":     "commands",
+    "arm64":        "arm64_results",
+    "estado_sistema":"system_status",
+}
+
+# Umbrales de sensores
+UMBRAL_TEMP_ALTA = 30.0
+UMBRAL_TEMP_EMERGENCIA = 35.0
+UMBRAL_GAS_ALTO = 300.0
+UMBRAL_GAS_EMERGENCIA = 400.0
+UMBRAL_DISTANCIA_PUERTA = 30.0  # cm  si un objeto esta a menos de 30cm se abre la puerta
+UMBRAL_LUZ_BAJA = 300  # valor del LDR por debajo del cual se encienden las luces
+
+# Comandos del dashboard (payloads MQTT)
+COMANDOS = {
+    "ABRIR_PUERTA":         "ABRIR_PUERTA",
+    "CERRAR_PUERTA":        "CERRAR_PUERTA",
+    "ENCENDER_LUCES":       "ENCENDER_LUCES",
+    "APAGAR_LUCES":         "APAGAR_LUCES",
+    "MODO_AUTO":            "MODO_AUTO",
+    "MODO_MANUAL":          "MODO_MANUAL",
+    "ACTIVAR_VENTILADOR":   "ACTIVAR_VENTILADOR",
+    "DESACTIVAR_VENTILADOR":"DESACTIVAR_VENTILADOR",
+    "SILENCIAR_ALARMA":     "SILENCIAR_ALARMA",
+    "RESTABLECER":          "RESTABLECER",
+}
+
+# Intervalo de lectura de sensores en segundos
+INTERVALO_LECTURA = 5
+
+# Intervalo para generar datos.txt para ARM64 (cada N ciclos)
+INTERVALO_ARM64 = 20

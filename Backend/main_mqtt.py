@@ -38,7 +38,7 @@ def evaluar_cambio_global(client):
     if estado_global_actual != nuevo_estado:
         estado_global_actual = nuevo_estado
         print(f"\n[MQTT] Publicando nuevo ESTADO GLOBAL: {estado_global_actual}")
-        # ¡Aquí ocurre la magia de MQTT! Enviamos el estado a la red.
+
         client.publish(TOPIC_ESTADO_GLOBAL, estado_global_actual)
 
 def procesar_monitoreo_ambiental(client, temperatura, humedad):

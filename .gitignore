@@ -15,6 +15,10 @@ env/
 .vscode/
 .idea/
 
+# Documentos del proyecto
+778_Proyecto_1_2S2026.md
+session-ses_fecc.md
+
 # SO
 .DS_Store
 Thumbs.db

@@ -1,234 +1,184 @@
+from config import (
+    UMBRAL_TEMP_ALTA, UMBRAL_TEMP_EMERGENCIA,
+    UMBRAL_GAS_ALTO, UMBRAL_GAS_EMERGENCIA,
+    UMBRAL_LUZ_BAJA,
+)
+
+# Estados de alarmas
 ESTADO_NORMAL = "NORMAL"
 ESTADO_ADVERTENCIA = "ADVERTENCIA"
 ESTADO_EMERGENCIA = "EMERGENCIA"
 
-estado_temperatura= ESTADO_NORMAL
+# Estados de subsistemas
+estado_temperatura = ESTADO_NORMAL
 estado_gas = ESTADO_NORMAL
 
-UMBRAL_TEMP_ALTA = 30.0
-UMBRAL_TEMP_EMERGENCIA = 35.0
+# Puerta
+PUERTA_ABIERTA = "ABIERTA"
+PUERTA_CERRADA = "CERRADA"
+estado_puerta = PUERTA_CERRADA
 
-UMBRAL_GAS_ALTO = 300.0
-UMBRAL_GAS_EMERGENCIA = 400.0
+# Luces
+MODO_AUTOMATICO = "AUTOMATICO"
+MODO_MANUAL = "MANUAL"
+modo_iluminacion = MODO_AUTOMATICO
+estado_luces = "APAGADO"
 
-    
+# Actuadores
+estado_ventilador = "OFF"
+estado_alarma = "OFF"
+
+
 def procesar_monitoreo_ambiental(temperatura, humedad):
-    """Evalua las lecturas del DHT11/22."""
-
-    global estado_temperatura
+    global estado_temperatura, estado_ventilador
 
     estado_anterior = estado_temperatura
 
-    print(
-        f"Evaluando ambiente: {estado_temperatura} -> "
-        f"Temp: {temperatura}°C, Hum: {humedad}%"
-    )
-
     if temperatura >= UMBRAL_TEMP_EMERGENCIA:
         estado_temperatura = ESTADO_EMERGENCIA
-
     elif temperatura >= UMBRAL_TEMP_ALTA:
         estado_temperatura = ESTADO_ADVERTENCIA
+    else:
+        estado_temperatura = ESTADO_NORMAL
 
-    else:  estado_temperatura = ESTADO_NORMAL
+    cambio = estado_anterior != estado_temperatura
 
-    if estado_anterior != estado_temperatura:
+    if temperatura >= UMBRAL_TEMP_ALTA:
+        estado_ventilador = "ON"
+    else:
+        estado_ventilador = "OFF"
 
-        if estado_temperatura == ESTADO_EMERGENCIA:
+    if cambio:
+        print(f"[STATE] Temp: {estado_anterior} -> {estado_temperatura} ({temperatura}C)")
 
-            print("\n¡ALERTA! Cambio de estado: EMERGENCIA DE TEMPERATURA")
-            print(
-                f"Motivo: La temperatura actual es {temperatura}°C "
-                f"y supera el límite crítico de "
-                f"{UMBRAL_TEMP_EMERGENCIA}°C, activando ventilador."
-            )
-
-        elif estado_temperatura == ESTADO_ADVERTENCIA:
-
-            print("\n¡ALERTA! Cambio de estado: ADVERTENCIA DE TEMPERATURA")
-            print(
-                f"Motivo: La temperatura actual es {temperatura}°C "
-                f"y supera el límite seguro de "
-                f"{UMBRAL_TEMP_ALTA}°C."
-            )
-
-        elif estado_temperatura == ESTADO_NORMAL:
-
-            print("\n¡ALERTA! Cambio de estado: TEMPERATURA NORMAL")
-            print(
-                f"Motivo: La temperatura actual es {temperatura}°C "
-                f"y está por debajo del límite seguro de "
-                f"{UMBRAL_TEMP_ALTA}°C, apagando ventilador."
-            )
+    return cambio
 
 
 def procesar_deteccion_gas(nivel_gas):
-    """Evalua las lecturas del MQ-2/135."""
-
-    global estado_gas
+    global estado_gas, estado_alarma
 
     estado_anterior = estado_gas
 
-    print(
-        f"Evaluando gas: {estado_gas} ->"
-        f"Nivel: {nivel_gas}"
-    )
-
     if nivel_gas >= UMBRAL_GAS_EMERGENCIA:
         estado_gas = ESTADO_EMERGENCIA
-
     elif nivel_gas >= UMBRAL_GAS_ALTO:
         estado_gas = ESTADO_ADVERTENCIA
+    else:
+        estado_gas = ESTADO_NORMAL
 
-    else:  estado_gas = ESTADO_NORMAL
+    cambio = estado_anterior != estado_gas
 
-    if estado_anterior != estado_gas:
+    if nivel_gas >= UMBRAL_GAS_EMERGENCIA:
+        estado_alarma = "ON"
+    else:
+        estado_alarma = "OFF"
 
-        if estado_gas == ESTADO_EMERGENCIA:
+    if cambio:
+        print(f"[STATE] Gas: {estado_anterior} -> {estado_gas} (nivel: {nivel_gas})")
 
-            print("\n¡ALERTA! Cambio de estado: EMERGENCIA DE GAS")
-            print(
-                f"Motivo: Nivel de gas actual {nivel_gas} "
-                f"supera el límite crítico de "
-                f"{UMBRAL_GAS_EMERGENCIA}, "
-                f"activando alarma y abriendo puerta."
-            )
+    return cambio
 
-        elif estado_gas == ESTADO_ADVERTENCIA:
 
-            print("\n¡ALERTA! Cambio de estado: ADVERTENCIA DE GAS")
-            print(
-                f"Motivo: Nivel de gas actual {nivel_gas} "
-                f"supera el límite seguro de "
-                f"{UMBRAL_GAS_ALTO}."
-            )
+def procesar_acceso(distancia):
+    global estado_puerta
 
-        elif estado_gas == ESTADO_NORMAL:
+    if distancia <= 30.0:
+        estado_puerta = PUERTA_ABIERTA
+    else:
+        estado_puerta = PUERTA_CERRADA
 
-            print("\n¡ALERTA! Cambio de estado: GAS NORMAL")
-            print(
-                f"Motivo: Nivel de gas actual {nivel_gas} "
-                f"está por debajo del límite seguro de "
-                f"{UMBRAL_GAS_ALTO}."
-            )
+
+def procesar_iluminacion(nivel_luz):
+    global estado_luces
+
+    if modo_iluminacion == MODO_AUTOMATICO:
+        if nivel_luz < UMBRAL_LUZ_BAJA:
+            estado_luces = "ENCENDIDO"
+        else:
+            estado_luces = "APAGADO"
+
+
+def alternar_modo_iluminacion():
+    global modo_iluminacion
+    if modo_iluminacion == MODO_AUTOMATICO:
+        modo_iluminacion = MODO_MANUAL
+    else:
+        modo_iluminacion = MODO_AUTOMATICO
+    print(f"[STATE] Modo iluminacion: {modo_iluminacion}")
+    return modo_iluminacion
+
+
+def set_estado_luces(estado):
+    global estado_luces
+    if modo_iluminacion == MODO_MANUAL:
+        estado_luces = estado
+        print(f"[STATE] Luces: {estado_luces}")
+
+
+def abrir_puerta():
+    global estado_puerta
+    estado_puerta = PUERTA_ABIERTA
+    print(f"[STATE] Puerta: {PUERTA_ABIERTA}")
+
+
+def cerrar_puerta():
+    global estado_puerta
+    estado_puerta = PUERTA_CERRADA
+    print(f"[STATE] Puerta: {PUERTA_CERRADA}")
+
+
+def silenciar_alarma():
+    global estado_alarma
+    estado_alarma = "OFF"
+    print("[STATE] Alarma silenciada")
+
+
+def restablecer_estado():
+    global estado_gas, estado_alarma
+    if estado_gas == ESTADO_EMERGENCIA:
+        print("[STATE] No se puede restablecer: gas sigue en emergencia")
+        return False
+    estado_gas = ESTADO_NORMAL
+    estado_alarma = "OFF"
+    print("[STATE] Estado restablecido a NORMAL")
+    return True
+
 
 def obtener_estado_general():
-    if (
-        estado_temperatura == ESTADO_EMERGENCIA
-        or estado_gas == ESTADO_EMERGENCIA
-    ):
+    if estado_gas == ESTADO_EMERGENCIA:
         return ESTADO_EMERGENCIA
-
-    if (
-        estado_temperatura == ESTADO_ADVERTENCIA
-        or estado_gas == ESTADO_ADVERTENCIA
-    ):
+    if estado_gas == ESTADO_ADVERTENCIA:
         return ESTADO_ADVERTENCIA
-    
+    if estado_temperatura == ESTADO_EMERGENCIA:
+        return ESTADO_EMERGENCIA
+    if estado_temperatura == ESTADO_ADVERTENCIA:
+        return ESTADO_ADVERTENCIA
     return ESTADO_NORMAL
 
-def mostrar_estado_general():
 
-
-
-    estado_general = obtener_estado_general()
-
-
-
-    print("\n--------------------------------")
-
-    print("ESTADO GENERAL DEL EDIFICIO")
-
-    print("--------------------------------")
-
-    print(f"Temperatura: {estado_temperatura}")
-
-    print(f"Gas:         {estado_gas}")
-
-    print(f"Estado:      {estado_general}")
-
-    print("--------------------------------")
-
-
-"""if __name__ == "__main__":
-
-
-
-    print("--- INICIANDO SISTEMA DEL EDIFICIO ---")
-
-    print(f"Temperatura inicial: {estado_temperatura}")
-
-    print(f"Gas inicial: {estado_gas}")
-
-
-
-    mostrar_estado_general()
-
-
-
-    # 1. TODO NORMAL
-
-    procesar_monitoreo_ambiental(25.0, 50.0)
-
-    procesar_deteccion_gas(200.0)
-
-
-
-    mostrar_estado_general()
-
-
-
-    # 2. TEMPERATURA EN ADVERTENCIA
-
-    procesar_monitoreo_ambiental(32.0, 45.0)
-
-    procesar_deteccion_gas(250.0)
-
-
-
-    mostrar_estado_general()
-
-
-
-    # 3. GAS EN ADVERTENCIA
-
-    procesar_monitoreo_ambiental(25.0, 50.0)
-
-    procesar_deteccion_gas(350.0)
-
-
-
-    mostrar_estado_general()
-
-
-
-    # 4. TEMPERATURA Y GAS EN EMERGENCIA
-
-    procesar_monitoreo_ambiental(45.0, 40.0)
-
-    procesar_deteccion_gas(500.0)
-
-
-
-    mostrar_estado_general()
-
-
-
-    # 5. TEMPERATURA VUELVE A NORMAL PERO GAS SIGUE EN EMERGENCIA
-
-    procesar_monitoreo_ambiental(22.0, 40.0)
-
-
-
-    mostrar_estado_general()
-
-
-
-    # 6. GAS VUELVE A NORMAL
-
-    procesar_deteccion_gas(100.0)
-
-
-
-    mostrar_estado_general()"""
-
+def obtener_estado_completo():
+    return {
+        "estado_global": obtener_estado_general(),
+        "estado_puerta": estado_puerta,
+        "estado_luces": estado_luces,
+        "modo_iluminacion": modo_iluminacion,
+        "estado_ventilador": estado_ventilador,
+        "estado_alarma": estado_alarma,
+        "estado_temperatura": estado_temperatura,
+        "estado_gas": estado_gas,
+    }
+
+
+def mostrar_estado():
+    e = obtener_estado_completo()
+    print("\n" + "=" * 40)
+    print("ESTADO DEL EDIFICIO")
+    print("=" * 40)
+    print(f"  Global:        {e['estado_global']}")
+    print(f"  Puerta:        {e['estado_puerta']}")
+    print(f"  Luces:         {e['estado_luces']} (modo: {e['modo_iluminacion']})")
+    print(f"  Ventilador:    {e['estado_ventilador']}")
+    print(f"  Alarma:        {e['estado_alarma']}")
+    print(f"  Temperatura:   {e['estado_temperatura']}")
+    print(f"  Gas:           {e['estado_gas']}")
+    print("=" * 40)
