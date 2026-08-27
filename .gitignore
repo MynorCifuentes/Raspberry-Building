@@ -1,0 +1,16 @@
+# Entorno virtual
+venv/
+
+# Variables de entorno (credenciales - NUNCA subir)
+.env
+
+# Cache de Python
+__pycache__/
+*.pyc
+
+# VS Code
+.vscode/
+
+# Sistema
+.DS_Store
+Thumbs.db
