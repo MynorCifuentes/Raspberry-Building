@@ -1,24 +1,83 @@
-# Python
+# ==========================================
+# .gitignore - Edificio Inteligente IoT
+# ==========================================
+
+# ------------------------------------------
+# 1. Módulo ARM64 (Ensamblador / C)
+# ------------------------------------------
+# Ignorar archivos objeto compilados
+*.o
+*.obj
+
+# Ignorar el binario ejecutable final
+arm64_stats
+
+# Ignorar archivos de texto generados dinámicamente durante la ejecución o pruebas
+# (Nota: Esto no ignora la carpeta tests/, solo los generados en la raíz)
+arm64/datos.txt
+arm64/resultado.txt
+backend/datos.txt
+backend/resultado.txt
+
+# ------------------------------------------
+# 2. Backend (Python 3)
+# ------------------------------------------
+# Ignorar el entorno virtual (¡Muy importante no subir esto!)
+venv/
+env/
+.venv/
+
+# Ignorar archivos compilados de Python, caché y empaquetado
 __pycache__/
 *.py[cod]
 *$py.class
 *.egg-info/
-dist/
 build/
+dist/
 
-# Entornos virtuales
-venv/
-env/
+# ------------------------------------------
+# 3. Variables de Entorno y Seguridad
+# ------------------------------------------
+# Ignorar credenciales de MongoDB Atlas y EMQX MQTT
 .env
+.env.local
+.env.*
+*.pem
+*.key
 
-# IDE
+# ------------------------------------------
+# 4. Frontend Web (Por si existen dependencias en el frontend)
+# ------------------------------------------
+node_modules/
+.npm/
+
+# ------------------------------------------
+# 5. Archivos del Sistema Operativo y Editores (IDE)
+# ------------------------------------------
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Windows
+Thumbs.db
+ehthumbs.db
+$RECYCLE.BIN/
+
+# Editores de código (VS Code, IntelliJ, etc.)
 .vscode/
 .idea/
+*.swp
+*.swo
 
-# Documentos del proyecto
+# ------------------------------------------
+# 6. Documentos específicos del proyecto
+# ------------------------------------------
 778_Proyecto_1_2S2026.md
 session-ses_fecc.md
 
-# SO
-.DS_Store
-Thumbs.db
+# ------------------------------------------
+# 7. Logs y Depuración
+# ------------------------------------------
+*.log
+gdb_history
