@@ -1,0 +1,23 @@
+Conexiones a la Raspberry Pi 3
+
+DTH22
+- VCC   -> 3.3V
+- DATA  -> GPIO4 (7)
+- GND   -> GND
+
+LDR
+- VCC   -> 3.3V
+- GND   -> GND
+- D0    -> GPIO17 (11)
+
+HC-SR04
+- VCC   -> 5V
+- TRIG  -> GPIO23 (16)
+- ECHO  -> GPIO24 (18) USAR DIVISOR DE VOLTAJE
+- GND   -> GND
+
+MQ-135
+- VCC   -> 5V
+- GND   -> GND
+- D0    -> GPIO27 13 USAR DIVISOR DE VOLTAJE
+
