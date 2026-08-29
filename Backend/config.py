@@ -53,6 +53,18 @@ COMANDOS = {
     "RESTABLECER":          "RESTABLECER",
 }
 
+# Aliases: traduce los nombres que publica el dashboard (frontend MQTT WebSocket)
+# a los comandos canonicos que ejecuta la state machine.
+ALIASES_COMANDOS = {
+    "LUCES_ON":          COMANDOS["ENCENDER_LUCES"],
+    "LUCES_OFF":         COMANDOS["APAGAR_LUCES"],
+    "LUCES_AUTO":        COMANDOS["MODO_AUTO"],
+    "LUCES_MANUAL":      COMANDOS["MODO_MANUAL"],
+    "VENTILADOR_ON":     COMANDOS["ACTIVAR_VENTILADOR"],
+    "VENTILADOR_OFF":    COMANDOS["DESACTIVAR_VENTILADOR"],
+    "RESET_EMERGENCIA":  COMANDOS["RESTABLECER"],
+}
+
 # Intervalo de lectura de sensores en segundos
 INTERVALO_LECTURA = 5
 

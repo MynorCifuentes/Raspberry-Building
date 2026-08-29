@@ -58,8 +58,8 @@ class MQTTHandler:
         self.client.publish(TOPICS["actuador_alarma"], estado)
 
     def publicar_estado_global(self, estado):
-        self.client.publish(TOPICS["estado_global"], estado)
-        print(f"[MQTT] Estado global publicado: {estado}")
+        self.client.publish(TOPICS["estado_global"], estado, retain=True)
+        print(f"[MQTT] Estado global publicado (retain): {estado}")
 
     def publicar_resultado_arm64(self, maximo, minimo, promedio, cantidad):
         payload = f"MÁX={maximo}\nMIN={minimo}\nAVG={promedio}\nCOUNT={cantidad}"
