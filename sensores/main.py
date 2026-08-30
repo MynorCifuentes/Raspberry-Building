@@ -50,16 +50,27 @@ lista_luz = []
 lista_gas = []
 lista_distancia = []
 
+lista_data = []
+
 c = 0
 c_lcd = 0
 c_puerta = 0
 
+modo_luces = "AUTO"
+
 temperatura = 0
 humedad = 0
 
-emergencia = False
-advertencia = False
+estado_edificio = "NORMAL"
+
 puerta_abierta = False
+
+temperatura_alta = False
+humedad_alta = False
+gas_alto = False
+
+ABRIR = 90
+CERRAR = 180
 
 lcd.clear()
 lcd.cursor_pos = (0,0)
@@ -99,27 +110,48 @@ try:
             humedad = dht.humidity
 
             if temperatura != None:
-                if temperatura > 30.0:
+                if temperatura > 30.0 or humedad > 70:
                     lgpio.gpio_write(h, PIN_VENTILADOR, 1)
-                elif temperatura < 28.0:
+
+                    if temperatura > 30.0:
+                        temperatura_alta = True
+
+                    if humedad > 70.0:
+                        humedad_alta = True
+
+                elif temperatura < 28.0 or humedad < 60:
                     lgpio.gpio_write(h, PIN_VENTILADOR, 0)
+                    temperatura_alta = False
+
+                    if temperatura < 28.0:
+                        temperatura_alta = False
+
+                    if humedad < 60:
+                        humedad_alta = False
 
         except RuntimeError as e:
             continue
 
         #LDR---------------------------------
-        if GPIO.input(LDR) == 1:
-            luz = 0
-            lgpio.gpio_write(h, PIN_LUCES, 1)
+
+        if modo_luces == "AUTO":
+            if GPIO.input(LDR) == 1:
+                luz = 0
+                lgpio.gpio_write(h, PIN_LUCES, 1)
+            else:
+                luz = 1
+                lgpio.gpio_write(h, PIN_LUCES, 0)
         else:
-            lgpio.gpio_write(h, PIN_LUCES, 0)
-            luz = 1
+            print("Modo luces manuales")
+            
 
         #MQ135---------------------------
         if GPIO.input(MQ135):
             gas = 0
+            gas_alto = False
         else:
             gas = 1
+            gas_alto = True
 
         #HC-SR04----------------------------
         lgpio.gpio_write(h, TRIG, 0)
@@ -133,7 +165,7 @@ try:
 
         while lgpio.gpio_read(h, ECHO) == 0:
             if time.time() > timeout:
-                print("Timeout esperando ECHO")
+                #print("Timeout esperando ECHO")
                 break
 
         inicio = time.time()
@@ -142,7 +174,7 @@ try:
         
         while lgpio.gpio_read(h, ECHO) == 1:
             if time.time() > timeout:
-                print("Timeout esperando fin de echo")
+                #print("Timeout esperando fin de echo")
                 break
 
         fin = time.time()
@@ -150,21 +182,26 @@ try:
         duracion = fin - inicio
         distancia = (duracion * 34300) / 2
 
-        if distancia < 2.00 or distancia > 20.00:
+        if estado_edificio != "EMERGENCIA":
+            if distancia < 2.00 or distancia > 20.00:
+                if puerta_abierta:
+                    if c_puerta == 3:
+                        puerta_abierta = False
+                        c_puerta = 0
+                        mover_puerta(CERRAR)
+                    else:
+                        c_puerta += 1
 
-            if puerta_abierta:
-                if c_puerta == 3:
-                    puerta_abierta = False
-                    c_puerta = 0
-                    mover_puerta(180)
-                else:
-                    c_puerta += 1
-
-        elif distancia > 7.00 and distancia < 12.00:
+            elif distancia > 7.00 and distancia < 115.00:
             
+                if puerta_abierta == False:
+                    puerta_abierta = True
+                    mover_puerta(ABRIR)
+
+        else:
             if puerta_abierta == False:
                 puerta_abierta = True
-                mover_puerta(90)
+                mover_puerta(ABRIR)
 
 
 
@@ -181,6 +218,17 @@ try:
         lista_luz.append(luz)
         lista_gas.append(gas)
         lista_distancia.append(distancia)
+
+        #lista_data.append(int(temperatura), int(humedad), time.localtime())
+
+        if temperatura_alta or humedad_alta:
+            estado_edificio = "ADVERTENCIA"
+        elif gas_alto:
+            estado_edificio = "EMERGENCIA"
+            
+        else:
+            estado_edificio = "NORMAL"
+
 
         #IMPRIMIENDOS DATOS EN LA PANTALLA
         match c_lcd:
@@ -226,7 +274,7 @@ try:
                 c_lcd += 1
 
             case 10|11:
-                mostrar_lcd(f"ESTADO EDIFICIO:", f"OK")
+                mostrar_lcd(f"ESTADO EDIFICIO:", f"{estado_edificio}")
 
                 c_lcd += 1
 
@@ -309,3 +357,6 @@ finally:
     lcd.close()
 
     lgpio.gpio_write(h, PIN_VENTILADOR, 0)
+    lgpio.gpio_write(h, PIN_LUCES, 0)
+    mover_puerta(180)
+    time.sleep(2)
