@@ -1,5 +1,6 @@
 from RPLCD.i2c import CharLCD
 import time
+from datetime import datetime
 import adafruit_dht
 import board
 import lgpio
@@ -13,16 +14,33 @@ PIN_LUCES = 16
 PIN_VENTILADOR = 20
 PIN_PUERTA = 21
 
+PIN_BUZZER = 12
+
+#LED INDICADORES DE ESTADO
+PIN_LED_VERDE = 25
+PIN_LED_AMARILLO = 8
+PIN_LED_ROJO = 7
+PIN_INDICADOR_PUERTA = 11                                                       
+
+#PINES BOTONES
+BTN_PUERTA = 6
+BTN_MODO_ILUMINACION = 13
+BTN_SILENCIAR_BUZZER = 19
+BTN_REESTABLECER_ALERTA = 26
+BTN_TOOGLE_LUCES_MANUAL = 5
+
 #HC-SR04
 TRIG = 23
 ECHO = 24
 
-try:
-    h = lgpio.gpiochip_open(0)
-    lgpio.gpio_claim_output(h, TRIG, 0)
-    lgpio.gpio_claim_input(h, ECHO)
-except Exception as e:
-    print(e)
+
+h = lgpio.gpiochip_open(0)
+
+#CONFIGURACION DE BOTONES
+
+
+lgpio.gpio_claim_output(h, TRIG, 0)
+lgpio.gpio_claim_input(h, ECHO)
 
 #MQ135
 MQ135 = 27
@@ -49,17 +67,33 @@ lista_humedad = []
 lista_luz = []
 lista_gas = []
 lista_distancia = []
+lista_data = []
+lista_evento_puerta = []
 
 c = 0
 c_lcd = 0
 c_puerta = 0
+c_data = 0
+
+modo_luces = "AUTO"
+modo_emergencia = False
+luces_on = False
+buzzer_enable = True
 
 temperatura = 0
 humedad = 0
 
-emergencia = False
-advertencia = False
+estado_edificio = "NORMAL"
+
 puerta_abierta = False
+
+temperatura_alta = False
+humedad_alta = False
+gas_alto = False
+
+ABRIR = 90
+CERRAR = 180
+DELAY_PUERTA = 2
 
 lcd.clear()
 lcd.cursor_pos = (0,0)
@@ -90,6 +124,98 @@ def mover_puerta(angulo):
     time.sleep(0.5)
     lgpio.tx_pwm(h, PIN_PUERTA, 0, 0)
 
+    if angulo == ABRIR:
+        lista_evento_puerta.append(["OPEN" , datetime.now()])
+    elif angulo == CERRAR:
+        lista_evento_puerta.append(["CLOSE" , datetime.now()])
+
+#DEBOUNCE DE 200ms
+DEBOUNCE = 0.2
+
+#FUNCIONES DE BOTONES
+
+ultimo = {
+    BTN_PUERTA: 0,
+    BTN_MODO_ILUMINACION: 0,
+    BTN_SILENCIAR_BUZZER: 0,
+    BTN_REESTABLECER_ALERTA: 0,
+    BTN_TOOGLE_LUCES_MANUAL: 0
+}
+        
+def boton1(chip, gpio, nivel, tiempo):
+    global puerta_abierta
+    ahora = time.time()
+
+    if ahora - ultimo[BTN_PUERTA] >= DEBOUNCE:
+
+        if puerta_abierta == False:
+            lgpio.gpio_write(h, PIN_INDICADOR_PUERTA, 1)
+            puerta_abierta = True
+            mover_puerta(ABRIR)
+
+        ultimo[BTN_PUERTA] = ahora
+
+        
+def boton2(chip, gpio, nivel, tiempo):
+    global modo_luces
+    ahora = time.time()
+
+    if ahora - ultimo[BTN_MODO_ILUMINACION] >= DEBOUNCE:
+        if modo_luces == "AUTO":
+            modo_luces = "MANUAL"
+        elif modo_luces == "MANUAL":
+            modo_luces = "AUTO"
+
+        ultimo[BTN_MODO_ILUMINACION] = ahora
+            
+
+def boton3(chip, gpio, nivel, tiempo):
+    global buzzer_enable
+    ahora = time.time()
+
+    if ahora - ultimo[BTN_SILENCIAR_BUZZER] >= DEBOUNCE:
+        if buzzer_enable:
+            buzzer_enable = False 
+
+        ultimo[BTN_SILENCIAR_BUZZER] = ahora    
+            
+def boton4(chip, gpio, nivel, tiempo):
+    global modo_emergencia
+    ahora = time.time()
+
+    if ahora - ultimo[BTN_REESTABLECER_ALERTA] >= DEBOUNCE:
+
+        modo_emergencia = False
+
+        ultimo[BTN_REESTABLECER_ALERTA] = ahora
+    
+
+def boton5(chip, gpio, nivel, tiempo):
+    global luces_on
+    ahora = time.time()
+
+    if ahora - ultimo[BTN_TOOGLE_LUCES_MANUAL] >= DEBOUNCE:
+        if luces_on:
+            luces_on = False
+        else:
+            luces_on = True
+
+        ultimo[BTN_TOOGLE_LUCES_MANUAL] = ahora    
+
+lgpio.gpio_claim_alert(h, BTN_PUERTA, lgpio.FALLING_EDGE, lgpio.SET_PULL_UP)
+lgpio.gpio_claim_alert(h, BTN_MODO_ILUMINACION, lgpio.FALLING_EDGE, lgpio.SET_PULL_UP)
+lgpio.gpio_claim_alert(h, BTN_SILENCIAR_BUZZER, lgpio.FALLING_EDGE, lgpio.SET_PULL_UP)
+lgpio.gpio_claim_alert(h, BTN_REESTABLECER_ALERTA, lgpio.FALLING_EDGE, lgpio.SET_PULL_UP)
+lgpio.gpio_claim_alert(h, BTN_TOOGLE_LUCES_MANUAL, lgpio.FALLING_EDGE, lgpio.SET_PULL_UP)
+
+#CREANDO CALLBACKS
+cb1 = lgpio.callback(h, BTN_PUERTA, lgpio.FALLING_EDGE, boton1)
+cb2 = lgpio.callback(h, BTN_MODO_ILUMINACION, lgpio.FALLING_EDGE, boton2)
+cb3 = lgpio.callback(h, BTN_SILENCIAR_BUZZER, lgpio.FALLING_EDGE, boton3)
+cb4 = lgpio.callback(h, BTN_REESTABLECER_ALERTA, lgpio.FALLING_EDGE, boton4)
+cb5 = lgpio.callback(h, BTN_TOOGLE_LUCES_MANUAL, lgpio.FALLING_EDGE, boton5)
+
+
 try:
     while True:
 
@@ -99,27 +225,51 @@ try:
             humedad = dht.humidity
 
             if temperatura != None:
-                if temperatura > 30.0:
+                if temperatura > 30.0 or humedad > 70:
                     lgpio.gpio_write(h, PIN_VENTILADOR, 1)
-                elif temperatura < 28.0:
+
+                    if temperatura > 30.0:
+                        temperatura_alta = True
+
+                    if humedad > 70.0:
+                        humedad_alta = True
+
+                elif temperatura < 28.0 or humedad < 60:
                     lgpio.gpio_write(h, PIN_VENTILADOR, 0)
+                    temperatura_alta = False
+
+                    if temperatura < 28.0:
+                        temperatura_alta = False
+
+                    if humedad < 60:
+                        humedad_alta = False
 
         except RuntimeError as e:
             continue
 
         #LDR---------------------------------
-        if GPIO.input(LDR) == 1:
-            luz = 0
-            lgpio.gpio_write(h, PIN_LUCES, 1)
-        else:
-            lgpio.gpio_write(h, PIN_LUCES, 0)
-            luz = 1
+
+        if modo_luces == "AUTO":
+            if GPIO.input(LDR) == 1:
+                luz = 0
+                lgpio.gpio_write(h, PIN_LUCES, 1)
+            else:
+                luz = 1
+                lgpio.gpio_write(h, PIN_LUCES, 0)
+        elif modo_luces == "MANUAL":
+            if luces_on:
+                lgpio.gpio_write(h, PIN_LUCES, 1)
+            else:
+                lgpio.gpio_write(h, PIN_LUCES, 0)
+            
 
         #MQ135---------------------------
         if GPIO.input(MQ135):
             gas = 0
+            gas_alto = False
         else:
             gas = 1
+            gas_alto = True
 
         #HC-SR04----------------------------
         lgpio.gpio_write(h, TRIG, 0)
@@ -133,7 +283,7 @@ try:
 
         while lgpio.gpio_read(h, ECHO) == 0:
             if time.time() > timeout:
-                print("Timeout esperando ECHO")
+                #print("Timeout esperando ECHO")
                 break
 
         inicio = time.time()
@@ -142,7 +292,7 @@ try:
         
         while lgpio.gpio_read(h, ECHO) == 1:
             if time.time() > timeout:
-                print("Timeout esperando fin de echo")
+                #print("Timeout esperando fin de echo")
                 break
 
         fin = time.time()
@@ -150,21 +300,65 @@ try:
         duracion = fin - inicio
         distancia = (duracion * 34300) / 2
 
-        if distancia < 2.00 or distancia > 20.00:
+        #CAMBIO DE ESTADO SEGUN LECTURAS DE SENSORES
+        if gas_alto:
+            modo_emergencia = True
 
-            if puerta_abierta:
-                if c_puerta == 3:
-                    puerta_abierta = False
-                    c_puerta = 0
-                    mover_puerta(180)
-                else:
-                    c_puerta += 1
+        if modo_emergencia:
+            estado_edificio = "EMERGENCIA"
 
-        elif distancia > 7.00 and distancia < 12.00:
+            lgpio.gpio_write(h, PIN_LED_ROJO, 1)
+            lgpio.gpio_write(h, PIN_LED_AMARILLO, 0)
+            lgpio.gpio_write(h, PIN_LED_VERDE, 0)
+
+        else:
+            if temperatura_alta or humedad_alta:
+                estado_edificio = "ALERTA"
+
+                lgpio.gpio_write(h, PIN_LED_ROJO, 0)
+                lgpio.gpio_write(h, PIN_LED_AMARILLO, 1)
+                lgpio.gpio_write(h, PIN_LED_VERDE, 0)
             
+            else:
+                estado_edificio = "NORMAL"
+                lgpio.gpio_write(h, PIN_LED_ROJO, 0)
+                lgpio.gpio_write(h, PIN_LED_AMARILLO, 0)
+                lgpio.gpio_write(h, PIN_LED_VERDE, 1)
+
+
+
+        if estado_edificio != "EMERGENCIA":
+
+            buzzer_enable = True
+            lgpio.gpio_write(h, PIN_BUZZER, 0)
+
+            if distancia < 2.00 or distancia > 20.00:
+                if puerta_abierta:
+                    if c_puerta == DELAY_PUERTA:
+                        lgpio.gpio_write(h, PIN_INDICADOR_PUERTA, 0)
+                        puerta_abierta = False
+                        c_puerta = 0
+                        mover_puerta(CERRAR)
+                    else:
+                        c_puerta += 1
+
+            elif distancia > 7.00 and distancia < 115.00:
+            
+                if puerta_abierta == False:
+                    lgpio.gpio_write(h, PIN_INDICADOR_PUERTA, 1)
+                    puerta_abierta = True
+                    mover_puerta(ABRIR)
+
+        else:
+
+            if buzzer_enable:
+                lgpio.gpio_write(h, PIN_BUZZER, 1)
+            else:
+                lgpio.gpio_write(h, PIN_BUZZER, 0)
+
             if puerta_abierta == False:
                 puerta_abierta = True
-                mover_puerta(90)
+                mover_puerta(ABRIR)
 
 
 
@@ -182,7 +376,8 @@ try:
         lista_gas.append(gas)
         lista_distancia.append(distancia)
 
-        #IMPRIMIENDOS DATOS EN LA PANTALLA
+       
+        #IMPRIMIENDO DATOS EN LA PANTALLA
         match c_lcd:
             case 0|1:
                 if temperatura != None:
@@ -212,8 +407,9 @@ try:
                 else:
                     texto1 = "LUCES: OFF"
 
+                texto2 = modo_luces
             
-                mostrar_lcd(f"{texto1}", f"ESTADO: AUTO")
+                mostrar_lcd(f"{texto1}", f"{texto2}")
 
                 c_lcd += 1
 
@@ -226,7 +422,7 @@ try:
                 c_lcd += 1
 
             case 10|11:
-                mostrar_lcd(f"ESTADO EDIFICIO:", f"OK")
+                mostrar_lcd(f"ESTADO EDIFICIO:", f"{estado_edificio}")
 
                 c_lcd += 1
 
@@ -235,26 +431,49 @@ try:
                 
 
         #SE GENERAN LOS ARCHIVOS CON LAS LECTURAS CADA 60 SEGUNDOS
-        if c == 60:
+        if c > 20:
             c =  0
             
             RELATIVE_DIR = Path(__file__).resolve().parent
 
             ruta_datos = RELATIVE_DIR / "data" / "datos.txt"
-            ruta_temperatura = RELATIVE_DIR / "data" / "temperatura.txt"
+            ruta_gas = RELATIVE_DIR / "data" / "gas.txt"
             ruta_humedad = RELATIVE_DIR / "data" / "humedad.txt"
             ruta_luz = RELATIVE_DIR / "data" / "luz.txt"
-            ruta_gas = RELATIVE_DIR / "data" / "gas.txt"
-            ruta_distancia = RELATIVE_DIR / "data" / "proximidad.txt"
+            ruta_distancia = RELATIVE_DIR / "data" / "distancia.txt"
+            ruta_temperatura = RELATIVE_DIR / "data" / "temperatura.txt"
 
-            #TEMPERATURA-----------------------------------------------
+            ruta_evento_puerta = RELATIVE_DIR / "data" / "eventos_puerta.txt"
+
+            print("-" * 50)
+
+            #EVENTOS PUERTA----------------------------------
+            with open(ruta_evento_puerta, "w",  encoding="utf-8") as f:
+                for p in lista_evento_puerta:
+                    f.write(str(p[0]) + "," + str(p[1]) + "\n")
+                    
+                lista_evento_puerta.clear()
+                f.write("$")
+            print(ruta_evento_puerta, " generado")
+
+            #TEMPERATURA DATA----------------------------------------------
+            
+            with open(ruta_datos, "w",  encoding="utf-8") as f:
+                for t in lista_temperatura:
+                    f.write(str(int(t)) + "\n")
+                    
+                # lista_temperatura.clear()
+                f.write("$")
+            print(ruta_datos, " generado")
+
+            #TEMPERATURA
             with open(ruta_temperatura, "w",  encoding="utf-8") as f:
                 for t in lista_temperatura:
                     f.write(str(t) + "\n")
                     
                 lista_temperatura.clear()
                 f.write("$")
-                print("\n", ruta_temperatura, " generado")
+            print(ruta_temperatura, " generado")
 
             #HUMEDAD-----------------------------------------------
             with open(ruta_humedad, "w",  encoding="utf-8") as f:
@@ -263,7 +482,7 @@ try:
                     
                 lista_humedad.clear()
                 f.write("$")
-                print(ruta_humedad, " generado")
+            print(ruta_humedad, " generado")
 
             #GAS---------------------------------------------
             with open(ruta_gas, "w",  encoding="utf-8") as f:
@@ -272,7 +491,7 @@ try:
                     
                 lista_gas.clear()
                 f.write("$")
-                print(ruta_gas, " generado")
+            print(ruta_gas, " generado")
                 
             #LUZ-------------------------------------------------
             with open(ruta_luz, "w",  encoding="utf-8") as f:
@@ -281,7 +500,7 @@ try:
                     
                 lista_luz.clear()
                 f.write("$")
-                print( ruta_luz, " generado")
+            print( ruta_luz, " generado")
            
             #DISTANCIA---------------------------------------------
             with open(ruta_distancia, "w",  encoding="utf-8") as f:
@@ -290,12 +509,12 @@ try:
                     
                 lista_distancia.clear()
                 f.write("$")
-                print(ruta_distancia, " generado")
+            print(ruta_distancia, " generado")
 
             print("-"*50)
         else:
             c += 1
-            print("#", end="", flush=True)
+            # print("#", end="", flush=True)
         
         time.sleep(1)
     
@@ -309,3 +528,21 @@ finally:
     lcd.close()
 
     lgpio.gpio_write(h, PIN_VENTILADOR, 0)
+    lgpio.gpio_write(h, PIN_LUCES, 0)
+    
+    mover_puerta(CERRAR)
+
+    lgpio.gpio_write(h, PIN_BUZZER, 0)
+
+    lgpio.gpio_write(h, PIN_LED_ROJO, 0)
+    lgpio.gpio_write(h, PIN_LED_AMARILLO, 0)
+    lgpio.gpio_write(h, PIN_LED_VERDE, 0)
+
+    lgpio.gpio_write(h, PIN_INDICADOR_PUERTA, 0)
+
+    cb1.cancel()
+    cb2.cancel()
+    cb3.cancel()
+    cb4.cancel()
+    cb5.cancel()
+
