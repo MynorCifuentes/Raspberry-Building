@@ -1,77 +1,167 @@
-import os
 import time
-from datetime import datetime
-import pymongo
-import paho.mqtt.client as mqtt
-from dotenv import load_dotenv
+import random
+from config import ALIASES_COMANDOS, COMANDOS, INTERVALO_LECTURA, INTERVALO_ARM64
+from mqtt_handler import MQTTHandler
+from mongodb_handler import MongoDBHandler
 import state_machine
 
-load_dotenv()
 
-MONGO_URI = os.getenv("MONGO_URI")
-cliente_mongo = pymongo.MongoClient(MONGO_URI)
-db = cliente_mongo["edificio_iot"]
-
-BROKER = "broker.emqx.io"
-TOPIC_ESTADO = "edificio/estado/global"
-
-def on_connect(client, userdata, flags, rc):
-    print("Conectado al broker")
-    client.subscribe("edificio/control>/remoto")
-
-def on_message(client, userdata, msg):
-    print(f"\nCOMANDO RECIBIDO  Topic: {msg.topic} | Mensage: {msg.payload.decode('utf-8')} ")
-
-cliente_mqtt = mqtt.Client()
-cliente_mqtt.on_connect = on_connect
-cliente_mqtt.on_message = on_message
-cliente_mqtt.connect(BROKER, 1883, 60)
-cliente_mqtt.loop_start()
-
-estado_global_anterior = state_machine.obtener_estado_general()
-
-print(" Iniciando sistema integrado")
-try:
-    while True:
-        temp = 40.0
-        hum = 50.0
-        gas = 400.0
-
-        db["sensor_readings"].insert_one({
-            "temperatura" : temp,
-            "humedad": hum,
-            "gas": gas,
-            "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-        })
-
-        state_machine.procesar_monitoreo_ambiental(temp, hum)
-        state_machine.procesar_deteccion_gas(gas)
-
-        estado_global_actual = state_machine.obtener_estado_general()
-
-        if estado_global_actual != estado_global_anterior:
-            print(f" ESTADO CAMBIO A: {estado_global_actual}")
-
-            cliente_mqtt.publish(TOPIC_ESTADO, estado_global_actual)
-
-            db ["events"].insert_one({
-                "Evento": "CAMBIO DE ESTADO",
-                "Estado general": estado_global_actual,
-                "Estado temperatura": state_machine.estado_temperatura,
-                "Temperatura": f"Temperatura: {temp}°C, Humedad: {hum}%",
-                "Estado gas": state_machine.estado_gas,
-                "Gas": f"Nivel: {gas}",
-                "Timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-            })
-
-            estado_global_anterior = estado_global_actual
-
-        time.sleep(5)
-
-except KeyboardInterrupt:
-    print("\nSistema detenido.")
-    cliente_mqtt.loop_stop()
+def simular_sensores():
+    return {
+        "temperatura": round(random.uniform(20.0, 40.0), 1),
+        "humedad":     round(random.uniform(30.0, 80.0), 1),
+        "gas":         round(random.uniform(100.0, 500.0), 1),
+        "distancia":   round(random.uniform(5.0, 100.0), 1),
+        "luz":         round(random.uniform(100.0, 800.0), 1),
+    }
 
 
-        
+def ejecutar_comando(comando):
+    comando = ALIASES_COMANDOS.get(comando, comando)
+    print(f"\n[COMANDO] Ejecutando: {comando}")
 
+    if comando == COMANDOS["ABRIR_PUERTA"]:
+        state_machine.abrir_puerta()
+        mqtt.publicar_estado_puerta(state_machine.PUERTA_ABIERTA)
+        mongodb.guardar_comando(comando)
+
+    elif comando == COMANDOS["CERRAR_PUERTA"]:
+        state_machine.cerrar_puerta()
+        mqtt.publicar_estado_puerta(state_machine.PUERTA_CERRADA)
+        mongodb.guardar_comando(comando)
+
+    elif comando == COMANDOS["ENCENDER_LUCES"]:
+        state_machine.set_estado_luces("ENCENDIDO")
+        mqtt.publicar_estado_luces("ENCENDIDO")
+        mongodb.guardar_comando(comando)
+
+    elif comando == COMANDOS["APAGAR_LUCES"]:
+        state_machine.set_estado_luces("APAGADO")
+        mqtt.publicar_estado_luces("APAGADO")
+        mongodb.guardar_comando(comando)
+
+    elif comando == COMANDOS["MODO_AUTO"]:
+        if state_machine.modo_iluminacion != state_machine.MODO_AUTOMATICO:
+            state_machine.alternar_modo_iluminacion()
+            mqtt.publicar_estado_luces(state_machine.estado_luces)
+            mongodb.guardar_comando(comando)
+
+    elif comando == COMANDOS["MODO_MANUAL"]:
+        if state_machine.modo_iluminacion != state_machine.MODO_MANUAL:
+            state_machine.alternar_modo_iluminacion()
+            mqtt.publicar_estado_luces(state_machine.estado_luces)
+            mongodb.guardar_comando(comando)
+
+    elif comando == COMANDOS["ACTIVAR_VENTILADOR"]:
+        state_machine.estado_ventilador = "ON"
+        mqtt.publicar_estado_ventilador("ON")
+        mongodb.guardar_comando(comando)
+
+    elif comando == COMANDOS["DESACTIVAR_VENTILADOR"]:
+        state_machine.estado_ventilador = "OFF"
+        mqtt.publicar_estado_ventilador("OFF")
+        mongodb.guardar_comando(comando)
+
+    elif comando == COMANDOS["SILENCIAR_ALARMA"]:
+        state_machine.silenciar_alarma()
+        mqtt.publicar_estado_alarma("OFF")
+        mongodb.guardar_comando(comando)
+
+    elif comando == COMANDOS["RESTABLECER"]:
+        if state_machine.restablecer_estado():
+            mqtt.publicar_estado_global(state_machine.obtener_estado_general())
+            mqtt.publicar_estado_alarma("OFF")
+            mongodb.guardar_comando(comando)
+        else:
+            print("[COMANDO] No se puede restablecer: condicion de emergencia activa")
+
+    else:
+        print(f"[COMANDO] Comando desconocido: {comando}")
+
+
+if __name__ == "__main__":
+    mqtt = MQTTHandler()
+    mongodb = MongoDBHandler()
+
+    mqtt.registrar_comando_callback(ejecutar_comando)
+    mqtt.conectar()
+
+    estado_global_anterior = state_machine.obtener_estado_general()
+    contador_ciclos = 0
+
+    print("\n[SISTEMA] Iniciando sistema del edificio inteligente")
+    print("[SISTEMA] Modo: SIMULACION (sin hardware real)")
+
+    try:
+        while True:
+            lectura = simular_sensores()
+
+            mqtt.publicar_sensores(
+                lectura["temperatura"],
+                lectura["humedad"],
+                lectura["gas"],
+                lectura["distancia"],
+                lectura["luz"],
+            )
+
+            mongodb.guardar_lectura_sensor(
+                lectura["temperatura"],
+                lectura["humedad"],
+                lectura["gas"],
+                lectura["distancia"],
+                lectura["luz"],
+            )
+
+            state_machine.procesar_monitoreo_ambiental(
+                lectura["temperatura"], lectura["humedad"]
+            )
+            state_machine.procesar_deteccion_gas(lectura["gas"])
+            state_machine.procesar_acceso(lectura["distancia"])
+            state_machine.procesar_iluminacion(lectura["luz"])
+
+            mqtt.publicar_estado_puerta(state_machine.estado_puerta)
+            mqtt.publicar_estado_luces(state_machine.estado_luces)
+            mqtt.publicar_estado_ventilador(state_machine.estado_ventilador)
+            mqtt.publicar_estado_alarma(state_machine.estado_alarma)
+
+            estado_global_actual = state_machine.obtener_estado_general()
+
+            if estado_global_actual != estado_global_anterior:
+                mqtt.publicar_estado_global(estado_global_actual)
+
+                mongodb.guardar_evento(
+                    "CAMBIO_ESTADO",
+                    f"Estado cambio de {estado_global_anterior} a {estado_global_actual}",
+                    {
+                        "estado_anterior": estado_global_anterior,
+                        "estado_nuevo": estado_global_actual,
+                        "temperatura": lectura["temperatura"],
+                        "gas": lectura["gas"],
+                    },
+                )
+
+                estado_global_anterior = estado_global_actual
+
+            mongodb.actualizar_estado_sistema(
+                estado_global=state_machine.obtener_estado_general(),
+                estado_puerta=state_machine.estado_puerta,
+                estado_luces=state_machine.estado_luces,
+                modo_luz=state_machine.modo_iluminacion,
+                estado_ventilador=state_machine.estado_ventilador,
+                estado_alarma=state_machine.estado_alarma,
+            )
+
+            contador_ciclos += 1
+            if contador_ciclos >= INTERVALO_ARM64:
+                print("\n[ARM64] >>> Aqui se ejecutaria el modulo ARM64 <<<")
+                print(f"[ARM64] Se generaria datos.txt con {INTERVALO_ARM64} lecturas")
+                contador_ciclos = 0
+
+            state_machine.mostrar_estado()
+            time.sleep(INTERVALO_LECTURA)
+
+    except KeyboardInterrupt:
+        print("\n[SISTEMA] Deteniendo sistema...")
+        mqtt.desconectar()
+        mongodb.cerrar()
+        print("[SISTEMA] Sistema detenido correctamente")
