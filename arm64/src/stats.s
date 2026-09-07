@@ -11,7 +11,7 @@
 filename:   .asciz "datos.txt"
 out_file:   .asciz "resultado.txt"
 
-lbl_max:    .asciz "MAX="
+lbl_max:    .asciz "MÁX="
 lbl_min:    .asciz "MIN="
 lbl_avg:    .asciz "AVG="
 lbl_cnt:    .asciz "COUNT="
@@ -34,7 +34,7 @@ _start:
     mov x3, #0              // Modo (0)
     svc #0                  // Ejecutar syscall
 
-    // Guardamos el File Descriptor (FD) en x19
+    // Se guarda el File Descriptor (FD) en x19
     mov x19, x0             
 
     // ---------------------------------------------------------
@@ -234,17 +234,3 @@ itoa_write_loop:
     cmp x2, x6              // Comprobar si ya escribimos todos los dígitos
     b.ne itoa_write_loop
     ret
-    // =========================================================
-    // RESUMEN DE REGISTROS AL TERMINAR:
-    // w12 = MÁXIMO
-    // w13 = MÍNIMO
-    // w18 = PROMEDIO (AVG truncado, como pide la rúbrica)
-    // w15 = COUNT
-    // =========================================================
-
-    // ---------------------------------------------------------
-    // 5. Salida limpia (Syscall 93: exit)
-    // ---------------------------------------------------------
-    mov x8, #93             // Syscall: exit
-    mov x0, #0              // Retornar 0 (sin errores)
-    svc #0
