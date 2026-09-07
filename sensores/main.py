@@ -20,7 +20,9 @@ PIN_BUZZER = 12
 PIN_LED_VERDE = 25
 PIN_LED_AMARILLO = 8
 PIN_LED_ROJO = 7
-PIN_INDICADOR_PUERTA = 11                                                       
+
+PIN_INDICADOR_PUERTA = 11    
+PIN_INDICADOR_VENTILADOR = 18
 
 #PINES BOTONES
 BTN_PUERTA = 6
@@ -86,6 +88,7 @@ humedad = 0
 estado_edificio = "NORMAL"
 
 puerta_abierta = False
+ventilador_activo = False
 
 temperatura_alta = False
 humedad_alta = False
@@ -227,6 +230,8 @@ try:
             if temperatura != None:
                 if temperatura > 30.0 or humedad > 70:
                     lgpio.gpio_write(h, PIN_VENTILADOR, 1)
+                    lgpio.gpio_write(h, PIN_INDICADOR_VENTILADOR, 1)
+                    ventilador_activo = True
 
                     if temperatura > 30.0:
                         temperatura_alta = True
@@ -236,6 +241,8 @@ try:
 
                 elif temperatura < 28.0 or humedad < 60:
                     lgpio.gpio_write(h, PIN_VENTILADOR, 0)
+                    lgpio.gpio_write(h, PIN_INDICADOR_VENTILADOR, 0)
+                    ventilador_activo = False
                     temperatura_alta = False
 
                     if temperatura < 28.0:
@@ -539,6 +546,7 @@ finally:
     lgpio.gpio_write(h, PIN_LED_VERDE, 0)
 
     lgpio.gpio_write(h, PIN_INDICADOR_PUERTA, 0)
+    lgpio.gpio_write(h, PIN_INDICADOR_VENTILADOR, 0)
 
     cb1.cancel()
     cb2.cancel()
