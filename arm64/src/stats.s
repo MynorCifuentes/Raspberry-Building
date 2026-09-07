@@ -7,11 +7,20 @@
 .global _start
 
 .section .data
-// Importate que sea donde se ejecuta
-filename:   .asciz "datos.txt"     
+
+filename:   .asciz "datos.txt"
+out_file:   .asciz "resultado.txt"
+
+lbl_max:    .asciz "MAX="
+lbl_max:    .asciz "MIN="
+lbl_max:    .asciz "AVG="
+lbl_max:    .asciz "COUNT="
+lbl_max:    .asciz "\n"
 
 .section .bss
 buffer:     .skip 1024             // Buffer de 1024 bytes para la lectura
+out_buffer: .skip 1024             // Buffer para el texto final
+num_buffer: .skip 16               // Temporal para invertir los numeros
 
 .section .text
 _start:
