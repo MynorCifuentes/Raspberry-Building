@@ -61,6 +61,7 @@
         <div class="control-row">
           <button class="btn btn-primary" data-accion="VENTILADOR_ON">Activar</button>
           <button class="btn" data-accion="VENTILADOR_OFF">Desactivar</button>
+          <span class="status-pill" id="estado-ventilador">OFF</span>
         </div>
       </div>
 
@@ -68,6 +69,7 @@
         <span class="control-label">Alarma / emergencia</span>
         <div class="control-row">
           <button class="btn btn-warn" data-accion="SILENCIAR_ALARMA">Silenciar alarma</button>
+          <span class="status-pill" id="estado-alarma">OFF</span>
         </div>
         <div class="control-row">
           <button class="btn btn-danger" data-accion="RESET_EMERGENCIA">Restablecer emergencia</button>
@@ -92,6 +94,8 @@
         <button class="tab active" data-sensor="temperatura">Temperatura</button>
         <button class="tab" data-sensor="humedad">Humedad</button>
         <button class="tab" data-sensor="gas">Gas / Humo</button>
+        <button class="tab" data-sensor="distancia">Distancia</button>
+        <button class="tab" data-sensor="luz">Luz</button>
         <button class="tab" data-sensor="arm64">Promedio ARM64</button>
       </div>
     </div>
