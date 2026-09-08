@@ -1,20 +1,10 @@
 import time
-import random
-from config import ALIASES_COMANDOS, COMANDOS, INTERVALO_LECTURA, INTERVALO_ARM64
+from config import ALIASES_COMANDOS, COMANDOS, INTERVALO_LECTURA, INTERVALO_ARM64, SENSOR_SOURCE
 from mqtt_handler import MQTTHandler
 from mongodb_handler import MongoDBHandler
 from arm64_handler import Arm64Handler
+from sensor_reader import SensorReader
 import state_machine
-
-
-def simular_sensores():
-    return {
-        "temperatura": round(random.uniform(20.0, 40.0), 1),
-        "humedad":     round(random.uniform(30.0, 80.0), 1),
-        "gas":         round(random.uniform(100.0, 500.0), 1),
-        "distancia":   round(random.uniform(5.0, 100.0), 1),
-        "luz":         round(random.uniform(100.0, 800.0), 1),
-    }
 
 
 def ejecutar_comando(comando):
@@ -84,6 +74,7 @@ if __name__ == "__main__":
     mqtt = MQTTHandler()
     mongodb = MongoDBHandler()
     arm64 = Arm64Handler()
+    sensores = SensorReader()
 
     mqtt.registrar_comando_callback(ejecutar_comando)
     mqtt.conectar()
@@ -91,12 +82,12 @@ if __name__ == "__main__":
     estado_global_anterior = state_machine.obtener_estado_general()
 
     print("\n[SISTEMA] Iniciando sistema del edificio inteligente")
-    print("[SISTEMA] Modo: SIMULACION (sin hardware real)")
+    print(f"[SISTEMA] Fuente sensores: {SENSOR_SOURCE}")
     print(f"[SISTEMA] ARM64 cada {INTERVALO_ARM64} lecturas -> {arm64.binary}")
 
     try:
         while True:
-            lectura = simular_sensores()
+            lectura = sensores.leer()
 
             mqtt.publicar_sensores(
                 lectura["temperatura"],
