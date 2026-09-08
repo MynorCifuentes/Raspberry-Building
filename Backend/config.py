@@ -76,3 +76,11 @@ _REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 ARM64_DIR = os.getenv("ARM64_DIR", os.path.join(_REPO_ROOT, "arm64"))
 ARM64_BIN = os.getenv("ARM64_BIN", os.path.join(ARM64_DIR, "arm64_stats"))
 ARM64_TIMEOUT = int(os.getenv("ARM64_TIMEOUT", "10"))
+
+# Fuente de sensores: auto | archivos | sim
+# auto = lee sensores/data/*.txt y si fallan usa simulacion
+SENSOR_SOURCE = os.getenv("SENSOR_SOURCE", "auto").strip().lower()
+SENSORES_DATA_DIR = os.getenv(
+    "SENSORES_DATA_DIR",
+    os.path.join(_REPO_ROOT, "sensores", "data"),
+)
