@@ -187,8 +187,12 @@ def boton4(chip, gpio, nivel, tiempo):
     ahora = time.time()
 
     if ahora - ultimo[BTN_REESTABLECER_ALERTA] >= DEBOUNCE:
-
-        modo_emergencia = False
+        # Requerimiento: no volver a NORMAL si el gas sigue alto
+        if gas_alto:
+            print("[BOTON4] No se puede restablecer: gas/humo sigue alto")
+        else:
+            modo_emergencia = False
+            print("[BOTON4] Emergencia restablecida")
 
         ultimo[BTN_REESTABLECER_ALERTA] = ahora
     
@@ -320,7 +324,7 @@ try:
 
         else:
             if temperatura_alta or humedad_alta:
-                estado_edificio = "ALERTA"
+                estado_edificio = "ADVERTENCIA"
 
                 lgpio.gpio_write(h, PIN_LED_ROJO, 0)
                 lgpio.gpio_write(h, PIN_LED_AMARILLO, 1)
