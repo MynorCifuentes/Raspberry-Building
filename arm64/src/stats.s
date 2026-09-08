@@ -68,6 +68,7 @@ _start:
     mov w13, #0         // w13 = MÍNIMO (Lo ajustaremos con la primera lectura)
     mov w14, #0         // w14 = SUMA TOTAL (Para el promedio)
     mov w15, #0         // w15 = COUNT (Cantidad total de lecturas)
+    mov w9, #0          // w9  = flag: 1 si hay dígitos pendientes del número actual
 
 parse_loop:
     ldrb w16, [x10], #1 // Leer 1 byte (carácter) y avanzar el puntero x10
@@ -83,6 +84,7 @@ parse_loop:
     // Si no es '$' ni '\n', asumimos que es un dígito del '0' al '9'.
     // Convertir de carácter ASCII a valor matemático (Ej. '5' (53) - '0' (48) = 5)
     sub w16, w16, #48   
+    mov w9, #1          // Marcamos que hay un número en curso
     
     // Matemática base 10: w11 = (w11 * 10) + w16
     mov w17, #10        
@@ -93,6 +95,9 @@ parse_loop:
 
 process_number:
     // Al llegar aquí, w11 tiene el número real entero (Ej. 25)
+    // Ignorar líneas vacías (doble \n sin dígitos)
+    cmp w9, #0
+    b.eq parse_loop
     
     add w15, w15, #1    // COUNT++ (Sumar 1 a la cantidad de datos)
     add w14, w14, w11   // SUMA = SUMA + w11
@@ -117,13 +122,38 @@ compare_min:
 
 reset_temp:
     mov w11, #0         // Reiniciar el acumulador a 0 para el próximo número
+    mov w9, #0          // Limpiar flag de dígitos pendientes
     b parse_loop        // Volver a leer la siguiente línea
+
 finish_parse:
+    // Si el archivo termina en "27$" sin \n antes del $, procesar el último número
+    cmp w9, #0
+    b.eq calc_avg
+    add w15, w15, #1
+    add w14, w14, w11
+    cmp w11, w12
+    ble finish_check_min
+    mov w12, w11
+finish_check_min:
+    cmp w15, #1
+    b.ne finish_compare_min
+    mov w13, w11
+    b calc_avg
+finish_compare_min:
+    cmp w11, w13
+    bge calc_avg
+    mov w13, w11
+
+calc_avg:
     // ---------------------------------------------------------
-    // 5. CÁLCULO DEL PROMEDIO (AVG)
+    // 5. CÁLCULO DEL PROMEDIO (AVG) — proteger división por cero
     // ---------------------------------------------------------
+    mov w18, #0         // AVG por defecto si COUNT == 0
+    cmp w15, #0
+    b.eq prepare_output
     udiv w18, w14, w15  // w18 = SUMA(w14) / COUNT(w15)
 
+prepare_output:
     // ---------------------------------------------------------
     // 6. PREPARAR EL BUFFER DE SALIDA (out_buffer)
     // ---------------------------------------------------------
