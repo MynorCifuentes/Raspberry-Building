@@ -1,6 +1,3 @@
-# Dependencias reales del Backend (MQTT + MongoDB)
-# El archivo anterior era un pip freeze completo (UTF-16) con paquetes
-# ajenos al proyecto (Django, discord.py, sklearn, xgboost, etc.).
 paho-mqtt==2.1.0
-pymongo==4.17.0
 python-dotenv==1.2.2
+pymongo[srv]==4.17.0
