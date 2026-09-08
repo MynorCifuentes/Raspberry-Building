@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="es">
+    <head>
+        <meta charset=" UTF-8">
+        <meta  name="viewport" content="width=device-widtoh, initial-scale=1.0">
+        <title>Sala de Control · Edificio Inteligente</title>
+        <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    </head>
+    <body>
+    <script>
+    window.MQTT_CONFIG = {
+        host: "{{ mqtt_host }}",
+        wsPort: "{{ mqtt_ws_port }}",
+        wssPort: "{{ mqtt_wss_port }}"
+    };
+    </script>
+    <div class="app"></div>
+     <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark">◆</span>
+      <div>
+        <h1>Sala de Control</h1>
+        <p class="brand-sub">Edificio Inteligente IoT · Raspberry Pi ARM64</p>
+      </div>
+    </div>
+    <div class="app"></div>
+        <div class="beacon" id="beacon" data-estado="NORMAL">
+        <div class="beacon-light"></div>
+        <div class="beacon-text">
+            <span class="beacon-label">Estado global</span>
+            <span class="beacon-value" id="beacon-value">NORMAL</span>
+        </div>
+    </div>
+  </header>
+  <main class="main-grid">
+
+    
+    <section class="panel sensores">
+      <h2 class="panel-title">Telemetría actual</h2>
+      <div class="sensor-grid" id="sensor-grid">
+        <!-- Tarjetas generadas por dashboard.js -->
+      </div>
+    </section>
+
+   
+    <aside class="panel control">
+      <h2 class="panel-title">Control remoto</h2>
+
+      <div class="control-group">
+        <span class="control-label">Puerta principal</span>
+        <div class="control-row">
+          <button class="btn btn-primary" data-accion="ABRIR_PUERTA">Abrir</button>
+          <button class="btn" data-accion="CERRAR_PUERTA">Cerrar</button>
+          <span class="status-pill" id="estado-puerta">CERRADA</span>
+        </div>
+      </div>
+      <div class="control-group">
+        <span class="control-label">Ventilador</span>
+        <div class="control-row">
+          <button class="btn btn-primary" data-accion="VENTILADOR_ON">Activar</button>
+          <button class="btn" data-accion="VENTILADOR_OFF">Desactivar</button>
+        </div>
+      </div>
+
+      <div class="control-group">
+        <span class="control-label">Alarma / emergencia</span>
+        <div class="control-row">
+          <button class="btn btn-warn" data-accion="SILENCIAR_ALARMA">Silenciar alarma</button>
+        </div>
+        <div class="control-row">
+          <button class="btn btn-danger" data-accion="RESET_EMERGENCIA">Restablecer emergencia</button>
+        </div>
+      </div>
+      <div class="arm64-box" id="arm64-box">
+        <h3>Último resultado ARM64</h3>
+        <div class="arm64-grid">
+          <div><span>MÁX</span><strong id="arm64-max">--</strong></div>
+          <div><span>MIN</span><strong id="arm64-min">--</strong></div>
+          <div><span>AVG</span><strong id="arm64-avg">--</strong></div>
+          <div><span>COUNT</span><strong id="arm64-count">--</strong></div>
+        </div>
+      </div>
+    </aside>
+
+  </main>
+  <section class="panel graficas">
+    <div class="panel-title-row">
+      <h2 class="panel-title">Históricos</h2>
+      <div class="tabs" id="chart-tabs">
+        <button class="tab active" data-sensor="temperatura">Temperatura</button>
+        <button class="tab" data-sensor="humedad">Humedad</button>
+        <button class="tab" data-sensor="gas">Gas / Humo</button>
+        <button class="tab" data-sensor="arm64">Promedio ARM64</button>
+      </div>
+    </div>
+    <div class="chart-wrap">
+      <canvas id="mainChart"></canvas>
+    </div>
+  </section>
+  <section class="panel historial">
+    <div class="panel-title-row">
+      <h2 class="panel-title">Historial</h2>
+      <div class="tabs" id="history-tabs">
+        <button class="tab active" data-tabla="eventos">Eventos</button>
+        <button class="tab" data-tabla="comandos">Comandos</button>
+        <button class="tab" data-tabla="arm64">Resultados ARM64</button>
+      </div>
+    </div>
+    <table class="tabla-historial">
+      <thead id="historial-head"></thead>
+      <tbody id="historial-body"></tbody>
+    </table>
+  </section>
+  <footer class="ticker">
+    <span class="ticker-label">MQTT&nbsp;live</span>
+    <div class="ticker-track" id="ticker-track"></div>
+  </footer>
+
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+</body>
+</html>
