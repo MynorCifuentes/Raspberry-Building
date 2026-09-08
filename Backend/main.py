@@ -3,6 +3,7 @@ import random
 from config import ALIASES_COMANDOS, COMANDOS, INTERVALO_LECTURA, INTERVALO_ARM64
 from mqtt_handler import MQTTHandler
 from mongodb_handler import MongoDBHandler
+from arm64_handler import Arm64Handler
 import state_machine
 
 
@@ -82,15 +83,16 @@ def ejecutar_comando(comando):
 if __name__ == "__main__":
     mqtt = MQTTHandler()
     mongodb = MongoDBHandler()
+    arm64 = Arm64Handler()
 
     mqtt.registrar_comando_callback(ejecutar_comando)
     mqtt.conectar()
 
     estado_global_anterior = state_machine.obtener_estado_general()
-    contador_ciclos = 0
 
     print("\n[SISTEMA] Iniciando sistema del edificio inteligente")
     print("[SISTEMA] Modo: SIMULACION (sin hardware real)")
+    print(f"[SISTEMA] ARM64 cada {INTERVALO_ARM64} lecturas -> {arm64.binary}")
 
     try:
         while True:
@@ -151,11 +153,26 @@ if __name__ == "__main__":
                 estado_alarma=state_machine.estado_alarma,
             )
 
-            contador_ciclos += 1
-            if contador_ciclos >= INTERVALO_ARM64:
-                print("\n[ARM64] >>> Aqui se ejecutaria el modulo ARM64 <<<")
-                print(f"[ARM64] Se generaria datos.txt con {INTERVALO_ARM64} lecturas")
-                contador_ciclos = 0
+            # Acumular temperatura para el modulo ARM64
+            arm64.agregar_temperatura(lectura["temperatura"])
+            if arm64.listo():
+                try:
+                    stats = arm64.procesar()
+                    if stats:
+                        mongodb.guardar_resultado_arm64(
+                            stats["maximo"],
+                            stats["minimo"],
+                            stats["promedio"],
+                            stats["cantidad"],
+                        )
+                        mqtt.publicar_resultado_arm64(
+                            stats["maximo"],
+                            stats["minimo"],
+                            stats["promedio"],
+                            stats["cantidad"],
+                        )
+                except Exception as exc:
+                    print(f"[ARM64] Error al procesar: {exc}")
 
             state_machine.mostrar_estado()
             time.sleep(INTERVALO_LECTURA)
