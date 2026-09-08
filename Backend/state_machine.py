@@ -2,6 +2,7 @@ from config import (
     UMBRAL_TEMP_ALTA, UMBRAL_TEMP_EMERGENCIA,
     UMBRAL_GAS_ALTO, UMBRAL_GAS_EMERGENCIA,
     UMBRAL_LUZ_BAJA,
+    UMBRAL_DISTANCIA_PUERTA,
 )
 
 # Estados de alarmas
@@ -12,6 +13,9 @@ ESTADO_EMERGENCIA = "EMERGENCIA"
 # Estados de subsistemas
 estado_temperatura = ESTADO_NORMAL
 estado_gas = ESTADO_NORMAL
+
+# Latch de emergencia: no vuelve a NORMAL hasta RESTABLECER y gas seguro
+emergencia_latched = False
 
 # Puerta
 PUERTA_ABIERTA = "ABIERTA"
@@ -27,6 +31,7 @@ estado_luces = "APAGADO"
 # Actuadores
 estado_ventilador = "OFF"
 estado_alarma = "OFF"
+alarma_silenciada = False
 
 
 def procesar_monitoreo_ambiental(temperatura, humedad):
@@ -55,23 +60,29 @@ def procesar_monitoreo_ambiental(temperatura, humedad):
 
 
 def procesar_deteccion_gas(nivel_gas):
-    global estado_gas, estado_alarma
+    """Gas critico => EMERGENCIA, alarma y apertura automatica de puerta."""
+    global estado_gas, estado_alarma, emergencia_latched, alarma_silenciada
 
     estado_anterior = estado_gas
 
     if nivel_gas >= UMBRAL_GAS_EMERGENCIA:
         estado_gas = ESTADO_EMERGENCIA
+        emergencia_latched = True
+        if not alarma_silenciada:
+            estado_alarma = "ON"
+        abrir_puerta()
     elif nivel_gas >= UMBRAL_GAS_ALTO:
         estado_gas = ESTADO_ADVERTENCIA
+        if not emergencia_latched:
+            estado_alarma = "OFF"
+            alarma_silenciada = False
     else:
         estado_gas = ESTADO_NORMAL
+        if not emergencia_latched:
+            estado_alarma = "OFF"
+            alarma_silenciada = False
 
     cambio = estado_anterior != estado_gas
-
-    if nivel_gas >= UMBRAL_GAS_EMERGENCIA:
-        estado_alarma = "ON"
-    else:
-        estado_alarma = "OFF"
 
     if cambio:
         print(f"[STATE] Gas: {estado_anterior} -> {estado_gas} (nivel: {nivel_gas})")
@@ -80,9 +91,14 @@ def procesar_deteccion_gas(nivel_gas):
 
 
 def procesar_acceso(distancia):
+    """En emergencia la puerta permanece abierta (evacuacion)."""
     global estado_puerta
 
-    if distancia <= 30.0:
+    if en_emergencia():
+        estado_puerta = PUERTA_ABIERTA
+        return
+
+    if distancia <= UMBRAL_DISTANCIA_PUERTA:
         estado_puerta = PUERTA_ABIERTA
     else:
         estado_puerta = PUERTA_CERRADA
@@ -119,33 +135,47 @@ def abrir_puerta():
     global estado_puerta
     estado_puerta = PUERTA_ABIERTA
     print(f"[STATE] Puerta: {PUERTA_ABIERTA}")
+    return True
 
 
 def cerrar_puerta():
     global estado_puerta
+    if en_emergencia():
+        print("[STATE] No se puede cerrar la puerta en EMERGENCIA")
+        return False
     estado_puerta = PUERTA_CERRADA
     print(f"[STATE] Puerta: {PUERTA_CERRADA}")
+    return True
 
 
 def silenciar_alarma():
-    global estado_alarma
+    global estado_alarma, alarma_silenciada
     estado_alarma = "OFF"
+    alarma_silenciada = True
     print("[STATE] Alarma silenciada")
 
 
 def restablecer_estado():
-    global estado_gas, estado_alarma
+    """Solo si el gas ya no esta en emergencia (requerimiento de seguridad)."""
+    global estado_gas, estado_alarma, emergencia_latched, alarma_silenciada
+
     if estado_gas == ESTADO_EMERGENCIA:
-        print("[STATE] No se puede restablecer: gas sigue en emergencia")
+        print("[STATE] No se puede restablecer: gas sigue por encima del umbral")
         return False
-    estado_gas = ESTADO_NORMAL
+
+    emergencia_latched = False
+    alarma_silenciada = False
     estado_alarma = "OFF"
     print("[STATE] Estado restablecido a NORMAL")
     return True
 
 
+def en_emergencia():
+    return emergencia_latched or estado_gas == ESTADO_EMERGENCIA
+
+
 def obtener_estado_general():
-    if estado_gas == ESTADO_EMERGENCIA:
+    if en_emergencia():
         return ESTADO_EMERGENCIA
     if estado_gas == ESTADO_ADVERTENCIA:
         return ESTADO_ADVERTENCIA
@@ -166,6 +196,7 @@ def obtener_estado_completo():
         "estado_alarma": estado_alarma,
         "estado_temperatura": estado_temperatura,
         "estado_gas": estado_gas,
+        "emergencia_latched": emergencia_latched,
     }
 
 
