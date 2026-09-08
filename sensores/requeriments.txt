@@ -1,10 +1,1 @@
-CREAR UN ENTORNO VIRTUAL PARA LA EJECUCION DEL PORYECTO
-    python3 -m venv venv
-
-INSTALAR FUERA DEL VENV
-    sudo apt install python3-lgpio python3-rpi.gpio
-
-INSTALAR DENTRO DE VENV
-    pip install adafruit-circuitpython-dht
-    pip install adafruit-blinks
-    pip install RPLCD
+Nombre con typo. Usa: ../requirements.txt (raiz del repo)
