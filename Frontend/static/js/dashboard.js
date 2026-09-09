@@ -1,11 +1,36 @@
 
 
-const POLL_MS = 5000; // cada cuánto se refresca la telemetría vía REST
+const POLL_MS = 5000; // respaldo REST; lo en vivo llega por MQTT
 
 const SENSOR_META = {
   temperatura: { label: "Temperatura", unit: "°C" },
   humedad:     { label: "Humedad",     unit: "%"  },
   gas:         { label: "Gas / Humo",  unit: "ppm" },
+  distancia:   { label: "Distancia",   unit: "cm" },
+  luz:         { label: "Luz",         unit: ""   },
+};
+
+// Topics MQTT del requerimiento (sensores + actuadores + estado + ARM64)
+const MQTT_TOPICS = [
+  "edificio/sensores/temperatura",
+  "edificio/sensores/humedad",
+  "edificio/sensores/gas",
+  "edificio/sensores/distancia",
+  "edificio/sensores/luz",
+  "edificio/actuadores/puerta",
+  "edificio/actuadores/luces",
+  "edificio/actuadores/ventilador",
+  "edificio/actuadores/alarma",
+  "edificio/estado/global",
+  "edificio/arm64/resultados",
+];
+
+const TOPIC_TO_SENSOR = {
+  "edificio/sensores/temperatura": "temperatura",
+  "edificio/sensores/humedad": "humedad",
+  "edificio/sensores/gas": "gas",
+  "edificio/sensores/distancia": "distancia",
+  "edificio/sensores/luz": "luz",
 };
 
 const sparklines = {};
@@ -83,29 +108,42 @@ function pushTicker(topic, texto) {
   track.textContent = `${topic} → ${texto}`;
 }
 
-// Conexión MQTT (WebSocket) - solo estado global, ventilador y alarma
+function setPill(id, texto) {
+  const el = document.getElementById(id);
+  if (el) el.textContent = texto;
+}
+
+function parseArm64Payload(texto) {
+  // Formato Backend/ARM64: MÁX=27\nMIN=21\nAVG=24\nCOUNT=4
+  const out = {};
+  texto.split(/\r?\n/).forEach((line) => {
+    const m = line.match(/^(MÁX|MAX|MIN|AVG|COUNT)\s*=\s*(.+)$/i);
+    if (!m) return;
+    const key = m[1].toUpperCase().replace("MÁX", "MAX");
+    const val = Number(m[2].trim());
+    if (key === "MAX") out.max = val;
+    else if (key === "MIN") out.min = val;
+    else if (key === "AVG") out.avg = val;
+    else if (key === "COUNT") out.count = val;
+  });
+  return out;
+}
+
+// Conexión MQTT (WebSocket): sensores, actuadores, estado y ARM64
 function connectMqtt() {
   const { host, wsPort } = window.MQTT_CONFIG;
   const url = `ws://${host}:${wsPort}/mqtt`;
   const client = mqtt.connect(url, { reconnectPeriod: 3000 });
 
-  const TOPICS = [
-    "edificio/estado/global",
-    "edificio/actuadores/ventilador",
-    "edificio/actuadores/alarma",
-    "edificio/control/remoto",
-  ];
-
   client.on("connect", () => {
     console.log("MQTT conectado:", url);
-    TOPICS.forEach((t) => client.subscribe(t));
+    MQTT_TOPICS.forEach((t) => client.subscribe(t));
   });
 
   client.on("error", (err) => console.warn("MQTT error:", err.message));
 
   client.on("message", (topic, message) => {
-    const texto = message.toString();
-    onMqttMessage(topic, texto);
+    onMqttMessage(topic, message.toString());
   });
 
   return client;
@@ -114,14 +152,40 @@ function connectMqtt() {
 function onMqttMessage(topic, texto) {
   pushTicker(topic, texto);
 
+  const sensorKey = TOPIC_TO_SENSOR[topic];
+  if (sensorKey) {
+    const num = Number(texto);
+    updateSensorCard(sensorKey, Number.isFinite(num) ? num : texto);
+    return;
+  }
+
   if (topic === "edificio/estado/global") {
     setEstadoGlobal(texto);
+    return;
   }
+
+  if (topic === "edificio/actuadores/puerta") {
+    setPill("estado-puerta", texto);
+    return;
+  }
+
+  if (topic === "edificio/actuadores/luces") {
+    setPill("estado-luces", texto);
+    return;
+  }
+
   if (topic === "edificio/actuadores/ventilador") {
-    console.log("Ventilador:", texto);
+    setPill("estado-ventilador", texto);
+    return;
   }
+
   if (topic === "edificio/actuadores/alarma") {
-    console.log("Alarma:", texto);
+    setPill("estado-alarma", texto);
+    return;
+  }
+
+  if (topic === "edificio/arm64/resultados") {
+    renderArm64(parseArm64Payload(texto));
   }
 }
 
@@ -243,7 +307,7 @@ function wireHistoryTabs() {
   });
 }
 
-// Carga y refresco periódico de telemetría (mientras no haya MQTT de sensores)
+// Respaldo REST (historial / arranque). Valores en vivo llegan por MQTT.
 async function refreshTelemetry() {
   try {
     const [statusRes, latestRes, arm64Res] = await Promise.all([

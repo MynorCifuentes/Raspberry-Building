@@ -94,6 +94,37 @@ def _mock_arm64(n=10):
     return out
 
 
+def _strip_id(doc):
+    """Quita _id de Mongo para que jsonify no falle con ObjectId."""
+    if not doc:
+        return doc
+    out = dict(doc)
+    out.pop("_id", None)
+    return out
+
+
+def _map_command(doc):
+    """Alinea el esquema del Backend (comando) con el del dashboard (accion)."""
+    doc = _strip_id(doc)
+    return {
+        "accion": doc.get("accion") or doc.get("comando"),
+        "origen": doc.get("origen", "dashboard"),
+        "timestamp": doc.get("timestamp"),
+    }
+
+
+def _map_arm64(doc):
+    """Alinea el esquema del Backend (maximo/minimo/...) con el del dashboard (max/min/...)."""
+    doc = _strip_id(doc)
+    return {
+        "max": doc.get("max", doc.get("maximo")),
+        "min": doc.get("min", doc.get("minimo")),
+        "avg": doc.get("avg", doc.get("promedio")),
+        "count": doc.get("count", doc.get("cantidad")),
+        "timestamp": doc.get("timestamp"),
+    }
+
+
 @app.route("/")
 def index():
     return render_template(
@@ -118,7 +149,7 @@ def api_readings_latest():
     if USE_MOCK_DATA:
         return jsonify(_mock_reading())
     doc = db.sensor_readings.find_one(sort=[("timestamp", -1)])
-    return jsonify(doc or {})
+    return jsonify(_strip_id(doc) or {})
 
 
 @app.route("/api/readings/history")
@@ -127,7 +158,7 @@ def api_readings_history():
     if USE_MOCK_DATA:
         return jsonify(_mock_readings_history(limite))
     cursor = db.sensor_readings.find().sort("timestamp", -1).limit(limite)
-    return jsonify(list(cursor)[::-1])
+    return jsonify([_strip_id(d) for d in cursor][::-1])
 
 
 @app.route("/api/events")
@@ -136,24 +167,33 @@ def api_events():
     if USE_MOCK_DATA:
         return jsonify(_mock_events(limite))
     cursor = db.events.find().sort("timestamp", -1).limit(limite)
-    return jsonify(list(cursor))
+    return jsonify([_strip_id(d) for d in cursor])
 
 
 @app.route("/api/commands")
 def api_commands():
     limite = int(request.args.get("limit", 10))
-    return jsonify(_mock_commands(limite))
+    if USE_MOCK_DATA:
+        return jsonify(_mock_commands(limite))
+    cursor = db.commands.find().sort("timestamp", -1).limit(limite)
+    return jsonify([_map_command(d) for d in cursor])
 
 
 @app.route("/api/arm64/latest")
 def api_arm64_latest():
-    return jsonify(_mock_arm64(1)[0])
+    if USE_MOCK_DATA:
+        return jsonify(_mock_arm64(1)[0])
+    doc = db.arm64_results.find_one(sort=[("timestamp", -1)])
+    return jsonify(_map_arm64(doc) if doc else {})
 
 
 @app.route("/api/arm64/history")
 def api_arm64_history():
     limite = int(request.args.get("limit", 10))
-    return jsonify(_mock_arm64(limite)[::-1])
+    if USE_MOCK_DATA:
+        return jsonify(_mock_arm64(limite)[::-1])
+    cursor = db.arm64_results.find().sort("timestamp", -1).limit(limite)
+    return jsonify([_map_arm64(d) for d in cursor][::-1])
 
 
 @app.route("/api/control", methods=["POST"])
