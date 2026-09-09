@@ -3,11 +3,16 @@ import random
 import time
 from datetime import datetime, timedelta
 
+from pathlib import Path
+
 from dotenv import load_dotenv
 from flask import Flask, jsonify, render_template, request
 from flask_cors import CORS
 
-load_dotenv()
+# Un solo .env en Backend/ sirve para toda la Pi
+_BACKEND_ENV = Path(__file__).resolve().parent.parent / "Backend" / ".env"
+load_dotenv(_BACKEND_ENV)
+load_dotenv()  # fallback: Frontend/.env si existe
 
 USE_MOCK_DATA = os.getenv("USE_MOCK_DATA", "true").lower() == "true"
 MQTT_HOST = os.getenv("MQTT_HOST", "broker.emqx.io")

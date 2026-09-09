@@ -1,0 +1,25 @@
+# Edificio Inteligente IoT — dependencias Python (Raspberry Pi 5)
+# Uso (una sola vez, con el venv activo):
+#   cd ~/Documents/Raspberry-Building
+#   python3 -m venv --system-site-packages venv
+#   source venv/bin/activate
+#   pip install -r requirements.txt
+#
+# GPIO del sistema (necesario para sensores/ cuando haya hardware):
+#   sudo apt update
+#   sudo apt install -y python3-lgpio python3-rpi.gpio
+# (--system-site-packages permite usar esos paquetes apt dentro del venv)
+
+# --- Backend (MQTT + MongoDB Atlas) ---
+paho-mqtt==2.1.0
+python-dotenv==1.2.2
+pymongo[srv]==4.17.0
+
+# --- Frontend (dashboard Flask) ---
+Flask==2.3.2
+flask-cors==5.0.1
+
+# --- Sensores / GPIO (pip; lgpio y RPi.GPIO vienen de apt) ---
+Adafruit-Blinka
+adafruit-circuitpython-dht
+RPLCD
