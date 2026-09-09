@@ -8,6 +8,8 @@ import RPi.GPIO as GPIO
 
 from pathlib import Path
 
+from mqtt_publisher import MqttPublisher
+
 #PINES
 LDR = 17
 PIN_LUCES = 16
@@ -187,8 +189,12 @@ def boton4(chip, gpio, nivel, tiempo):
     ahora = time.time()
 
     if ahora - ultimo[BTN_REESTABLECER_ALERTA] >= DEBOUNCE:
-
-        modo_emergencia = False
+        # Requerimiento: no volver a NORMAL si el gas sigue alto
+        if gas_alto:
+            print("[BOTON4] No se puede restablecer: gas/humo sigue alto")
+        else:
+            modo_emergencia = False
+            print("[BOTON4] Emergencia restablecida")
 
         ultimo[BTN_REESTABLECER_ALERTA] = ahora
     
@@ -218,6 +224,8 @@ cb3 = lgpio.callback(h, BTN_SILENCIAR_BUZZER, lgpio.FALLING_EDGE, boton3)
 cb4 = lgpio.callback(h, BTN_REESTABLECER_ALERTA, lgpio.FALLING_EDGE, boton4)
 cb5 = lgpio.callback(h, BTN_TOOGLE_LUCES_MANUAL, lgpio.FALLING_EDGE, boton5)
 
+mqtt_pub = MqttPublisher()
+mqtt_pub.conectar()
 
 try:
     while True:
@@ -320,7 +328,7 @@ try:
 
         else:
             if temperatura_alta or humedad_alta:
-                estado_edificio = "ALERTA"
+                estado_edificio = "ADVERTENCIA"
 
                 lgpio.gpio_write(h, PIN_LED_ROJO, 0)
                 lgpio.gpio_write(h, PIN_LED_AMARILLO, 1)
@@ -522,6 +530,24 @@ try:
         else:
             c += 1
             # print("#", end="", flush=True)
+
+        # Publicar telemetria / estado hacia el broker (dashboard + Backend)
+        luces_encendidas = (modo_luces == "AUTO" and luz == 0) or (
+            modo_luces == "MANUAL" and luces_on
+        )
+        mqtt_pub.publicar_ciclo(
+            temperatura=temperatura,
+            humedad=humedad,
+            gas=gas,
+            distancia=distancia,
+            luz=luz,
+            puerta_abierta=puerta_abierta,
+            luces_on=luces_encendidas,
+            ventilador_activo=ventilador_activo,
+            alarma_on=(estado_edificio == "EMERGENCIA" and buzzer_enable),
+            estado_global=estado_edificio,
+            modo_luces=modo_luces,
+        )
         
         time.sleep(1)
     
@@ -529,6 +555,10 @@ except KeyboardInterrupt:
     print("\nPrograma finalizado por el usuario")
 
 finally:
+    try:
+        mqtt_pub.desconectar()
+    except Exception:
+        pass
     GPIO.cleanup()
     dht.exit()
     lcd.clear()
