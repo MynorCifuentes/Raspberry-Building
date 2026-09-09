@@ -186,6 +186,13 @@ def obtener_estado_general():
     return ESTADO_NORMAL
 
 
+def formato_luces():
+    """Formato unificado ESTADO|MODO, igual al que publica el hardware
+    (ej. 'ENCENDIDO|AUTO', 'APAGADO|MANUAL')."""
+    modo = "AUTO" if modo_iluminacion == MODO_AUTOMATICO else "MANUAL"
+    return f"{estado_luces}|{modo}"
+
+
 def obtener_estado_completo():
     return {
         "estado_global": obtener_estado_general(),
