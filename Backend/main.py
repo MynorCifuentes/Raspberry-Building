@@ -14,54 +14,64 @@ def ejecutar_comando(comando):
     if comando == COMANDOS["ABRIR_PUERTA"]:
         state_machine.abrir_puerta()
         mqtt.publicar_estado_puerta(state_machine.PUERTA_ABIERTA)
+        mqtt.publicar_comando_actuador(comando)
         mongodb.guardar_comando(comando)
 
     elif comando == COMANDOS["CERRAR_PUERTA"]:
         state_machine.cerrar_puerta()
         mqtt.publicar_estado_puerta(state_machine.PUERTA_CERRADA)
+        mqtt.publicar_comando_actuador(comando)
         mongodb.guardar_comando(comando)
 
     elif comando == COMANDOS["ENCENDER_LUCES"]:
         state_machine.set_estado_luces("ENCENDIDO")
-        mqtt.publicar_estado_luces("ENCENDIDO")
+        mqtt.publicar_estado_luces(state_machine.formato_luces())
+        mqtt.publicar_comando_actuador(comando)
         mongodb.guardar_comando(comando)
 
     elif comando == COMANDOS["APAGAR_LUCES"]:
         state_machine.set_estado_luces("APAGADO")
-        mqtt.publicar_estado_luces("APAGADO")
+        mqtt.publicar_estado_luces(state_machine.formato_luces())
+        mqtt.publicar_comando_actuador(comando)
         mongodb.guardar_comando(comando)
 
     elif comando == COMANDOS["MODO_AUTO"]:
         if state_machine.modo_iluminacion != state_machine.MODO_AUTOMATICO:
             state_machine.alternar_modo_iluminacion()
-            mqtt.publicar_estado_luces(state_machine.estado_luces)
+            mqtt.publicar_estado_luces(state_machine.formato_luces())
+            mqtt.publicar_comando_actuador(comando)
             mongodb.guardar_comando(comando)
 
     elif comando == COMANDOS["MODO_MANUAL"]:
         if state_machine.modo_iluminacion != state_machine.MODO_MANUAL:
             state_machine.alternar_modo_iluminacion()
-            mqtt.publicar_estado_luces(state_machine.estado_luces)
+            mqtt.publicar_estado_luces(state_machine.formato_luces())
+            mqtt.publicar_comando_actuador(comando)
             mongodb.guardar_comando(comando)
 
     elif comando == COMANDOS["ACTIVAR_VENTILADOR"]:
         state_machine.estado_ventilador = "ON"
         mqtt.publicar_estado_ventilador("ON")
+        mqtt.publicar_comando_actuador(comando)
         mongodb.guardar_comando(comando)
 
     elif comando == COMANDOS["DESACTIVAR_VENTILADOR"]:
         state_machine.estado_ventilador = "OFF"
         mqtt.publicar_estado_ventilador("OFF")
+        mqtt.publicar_comando_actuador(comando)
         mongodb.guardar_comando(comando)
 
     elif comando == COMANDOS["SILENCIAR_ALARMA"]:
         state_machine.silenciar_alarma()
         mqtt.publicar_estado_alarma("OFF")
+        mqtt.publicar_comando_actuador(comando)
         mongodb.guardar_comando(comando)
 
     elif comando == COMANDOS["RESTABLECER"]:
         if state_machine.restablecer_estado():
             mqtt.publicar_estado_global(state_machine.obtener_estado_general())
             mqtt.publicar_estado_alarma("OFF")
+            mqtt.publicar_comando_actuador(comando)
             mongodb.guardar_comando(comando)
         else:
             print("[COMANDO] No se puede restablecer: condicion de emergencia activa")
@@ -113,7 +123,7 @@ if __name__ == "__main__":
             state_machine.procesar_iluminacion(lectura["luz"])
 
             mqtt.publicar_estado_puerta(state_machine.estado_puerta)
-            mqtt.publicar_estado_luces(state_machine.estado_luces)
+            mqtt.publicar_estado_luces(state_machine.formato_luces())
             mqtt.publicar_estado_ventilador(state_machine.estado_ventilador)
             mqtt.publicar_estado_alarma(state_machine.estado_alarma)
 

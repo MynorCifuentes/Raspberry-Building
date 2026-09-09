@@ -16,6 +16,7 @@ TOPICS = {
     "actuador_alarma":    "edificio/actuadores/alarma",
     "estado_global":      "edificio/estado/global",
     "control_remoto":     "edificio/control/remoto",
+    "control_actuadores": "edificio/control/actuadores",
     "arm64_resultados":   "edificio/arm64/resultados",
 }
 

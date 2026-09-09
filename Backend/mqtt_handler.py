@@ -51,6 +51,12 @@ class MQTTHandler:
     def publicar_estado_luces(self, estado):
         self.client.publish(TOPICS["actuador_luces"], estado)
 
+    def publicar_comando_actuador(self, comando):
+        """Re-emite el comando canonico hacia el topic que ejecutan los
+        actuadores fisicos (sensores/main.py se suscribe a este topic)."""
+        self.client.publish(TOPICS["control_actuadores"], comando)
+        print(f"[MQTT] Comando hacia actuadores publicada: {comando}")
+
     def publicar_estado_ventilador(self, estado):
         self.client.publish(TOPICS["actuador_ventilador"], estado)
 
