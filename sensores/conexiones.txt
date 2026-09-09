@@ -1,6 +1,14 @@
-Conexiones a la Raspberry Pi 3
+Conexiones a la Raspberry Pi 5 (numeracion BCM, igual que en Pi 3)
 
-DTH22
+El header de 40 pines usa los mismos numeros GPIO. En software ya no se
+usa RPi.GPIO (no funciona en Pi 5). sensores/main.py abre el gpiochip con
+lgpio: en Pi 5 suele ser gpiochip4 (RP1) y en Pi 3 gpiochip0.
+Si hace falta forzar: export GPIOCHIP=4
+
+Activar I2C en la Pi nueva (LCD):
+  sudo raspi-config  -> Interface Options -> I2C -> Enable
+
+DHT22
 - VCC   -> 3.3V
 - DATA  -> GPIO4
 - GND   -> GND
@@ -13,7 +21,7 @@ LDR
 HC-SR04
 - VCC   -> 5V
 - TRIG  -> GPIO23
-- ECHO  -> GPIO24 (USAR DIVISOR DE VOLTAJE)
+- ECHO  -> GPIO24 (USAR DIVISOR DE VOLTAJE, GPIO es 3.3V)
 - GND   -> GND
 
 MQ-135
@@ -27,7 +35,7 @@ LUCES
 VENTILADOR
 - GPIO20
 
-PUERTA
+PUERTA (servo)
 - GPIO21
 
 BUZZER
@@ -36,8 +44,9 @@ BUZZER
 INDICADORES DE ESTADO
 - LED VERDE         -> GPIO25
 - LED AMARILLO      -> GPIO8
-- LED ROJO          -> GPIO7
+- LED ROJO         -> GPIO7
 - INDICADOR PUERTA  -> GPIO11
+- INDICADOR VENTIL.  -> GPIO18
 
 BOTONES
 - ABRIR PUERTA        -> GPIO6
@@ -46,9 +55,8 @@ BOTONES
 - REESTABLECER ALERTA -> GPIO26
 - LUCES MANUAL/AUTO   -> GPIO5
 
-PANTALLA LCD 
+PANTALLA LCD
 - SDA   -> GPIO2 (SDA)
-- SLC   -> GPIO3 (SLC)
+- SCL   -> GPIO3 (SCL)
 - VCC   -> 5V
 - GND   -> GND
-

@@ -4,10 +4,10 @@ from datetime import datetime
 import adafruit_dht
 import board
 import lgpio
-import RPi.GPIO as GPIO
 
 from pathlib import Path
 
+from gpio_pi import abrir_gpiochip
 from mqtt_publisher import MqttPublisher
 
 #PINES
@@ -38,33 +38,46 @@ TRIG = 23
 ECHO = 24
 
 
-h = lgpio.gpiochip_open(0)
-
-#CONFIGURACION DE BOTONES
-
-
-lgpio.gpio_claim_output(h, TRIG, 0)
-lgpio.gpio_claim_input(h, ECHO)
+h = abrir_gpiochip()
 
 #MQ135
 MQ135 = 27
 
-#DHT22
+PINES_SALIDA = (
+    TRIG,
+    PIN_LUCES,
+    PIN_VENTILADOR,
+    PIN_PUERTA,
+    PIN_BUZZER,
+    PIN_LED_VERDE,
+    PIN_LED_AMARILLO,
+    PIN_LED_ROJO,
+    PIN_INDICADOR_PUERTA,
+    PIN_INDICADOR_VENTILADOR,
+)
+PINES_ENTRADA = (ECHO, LDR, MQ135)
+
+for pin in PINES_SALIDA:
+    lgpio.gpio_claim_output(h, pin, 0)
+for pin in PINES_ENTRADA:
+    lgpio.gpio_claim_input(h, pin)
+
+#DHT22 (use_pulseio=False: bitbang; PulseIn no es fiable en Pi 5)
 dht = adafruit_dht.DHT22(board.D4, use_pulseio=False)
 
-#CONFIGURACION GPIO
-GPIO.setup(LDR, GPIO.IN)
-GPIO.setup(TRIG, GPIO.OUT)
-GPIO.setup(ECHO, GPIO.IN)
-GPIO.setup(MQ135, GPIO.IN)
-
-lcd = CharLCD(
-    i2c_expander='PCF8574',
-    address=0x27,
-    port=1,
-    cols=16,
-    rows=2
-)
+try:
+    lcd = CharLCD(
+        i2c_expander='PCF8574',
+        address=0x27,
+        port=1,
+        cols=16,
+        rows=2
+    )
+except Exception as exc:
+    print("[LCD] No se pudo abrir I2C 0x27.")
+    print("[LCD] En la Pi 5: sudo raspi-config -> Interface Options -> I2C")
+    print(f"[LCD] Detalle: {exc}")
+    raise
 
 lista_temperatura = []
 lista_humedad = []
@@ -86,6 +99,8 @@ buzzer_enable = True
 
 temperatura = 0
 humedad = 0
+luz = 1
+gas = 0
 
 estado_edificio = "NORMAL"
 
@@ -260,12 +275,13 @@ try:
                         humedad_alta = False
 
         except RuntimeError as e:
-            continue
+            # En Pi 5 el DHT falla mas seguido por timing; no saltar el resto de sensores
+            print(f"[DHT22] Lectura fallida, se reusa el valor anterior: {e}")
 
         #LDR---------------------------------
 
         if modo_luces == "AUTO":
-            if GPIO.input(LDR) == 1:
+            if lgpio.gpio_read(h, LDR) == 1:
                 luz = 0
                 lgpio.gpio_write(h, PIN_LUCES, 1)
             else:
@@ -279,7 +295,7 @@ try:
             
 
         #MQ135---------------------------
-        if GPIO.input(MQ135):
+        if lgpio.gpio_read(h, MQ135):
             gas = 0
             gas_alto = False
         else:
@@ -385,7 +401,7 @@ try:
         if humedad != None:
             lista_humedad.append(humedad)
         else:
-            lista_temperatura.append(0.0)
+            lista_humedad.append(0.0)
         
         lista_luz.append(luz)
         lista_gas.append(gas)
@@ -559,7 +575,6 @@ finally:
         mqtt_pub.desconectar()
     except Exception:
         pass
-    GPIO.cleanup()
     dht.exit()
     lcd.clear()
     lcd.close()
@@ -583,4 +598,6 @@ finally:
     cb3.cancel()
     cb4.cancel()
     cb5.cancel()
+
+    lgpio.gpiochip_close(h)
 
