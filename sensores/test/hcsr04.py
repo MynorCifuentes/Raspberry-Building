@@ -1,26 +1,29 @@
+import sys
 import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
 import lgpio
+from gpio_pi import abrir_gpiochip
 
 TRIG = 23
 ECHO = 24
 
-h = lgpio.gpiochip_open(0)
+h = abrir_gpiochip()
 
 lgpio.gpio_claim_output(h, TRIG, 0)
 lgpio.gpio_claim_input(h, ECHO)
 
 try:
     while True:
-        # aserguramos que trig esta en low
         lgpio.gpio_write(h, TRIG, 0)
         time.sleep(0.1)
 
-        #pulso de 10 microsegundos
         lgpio.gpio_write(h, TRIG, 1)
         time.sleep(0.000010)
         lgpio.gpio_write(h, TRIG, 0)
 
-        #espera a que echo pase a high
         timeout = time.time() + 0.1
 
         while lgpio.gpio_read(h, ECHO) == 0:
@@ -30,9 +33,8 @@ try:
 
         inicio = time.time()
 
-        #esperar a que echo vuelva a low
         timeout = time.time() + 0.1
-        
+
         while lgpio.gpio_read(h, ECHO) == 1:
             if time.time() > timeout:
                 print("Timeout esperando fin de echo")
@@ -41,9 +43,6 @@ try:
         fin = time.time()
 
         duracion = fin - inicio
-
-        #velocidad del sonido ~ 343 m/s
-
         distancia = (duracion * 34300) / 2
 
         if 2 <= distancia <= 400:

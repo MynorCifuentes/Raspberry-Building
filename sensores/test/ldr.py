@@ -1,10 +1,15 @@
+import sys
 import time
-import lgpio
+from pathlib import Path
 
-CHIP = 0
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+import lgpio
+from gpio_pi import abrir_gpiochip
+
 GPIO = 17
 
-h = lgpio.gpiochip_open(CHIP)
+h = abrir_gpiochip()
 lgpio.gpio_claim_input(h, GPIO)
 
 try:

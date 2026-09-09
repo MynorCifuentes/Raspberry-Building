@@ -5,10 +5,12 @@
 #   source venv/bin/activate
 #   pip install -r requirements.txt
 #
-# GPIO del sistema (necesario para sensores/ cuando haya hardware):
+# GPIO del sistema (Pi 5: NO instalar RPi.GPIO, no es compatible):
 #   sudo apt update
-#   sudo apt install -y python3-lgpio python3-rpi.gpio
-# (--system-site-packages permite usar esos paquetes apt dentro del venv)
+#   sudo apt install -y python3-lgpio python3-libgpiod libgpiod2 i2c-tools
+# (--system-site-packages permite usar python3-lgpio del apt dentro del venv)
+# I2C para la LCD: sudo raspi-config -> Interface Options -> I2C
+# Si lgpio abre el chip equivocado: export GPIOCHIP=4
 
 # --- Backend (MQTT + MongoDB Atlas) ---
 paho-mqtt==2.1.0
@@ -19,7 +21,7 @@ pymongo[srv]==4.17.0
 Flask==2.3.2
 flask-cors==5.0.1
 
-# --- Sensores / GPIO (pip; lgpio y RPi.GPIO vienen de apt) ---
+# --- Sensores / GPIO (pip; lgpio viene de apt, no de RPi.GPIO) ---
 Adafruit-Blinka
 adafruit-circuitpython-dht
 RPLCD
