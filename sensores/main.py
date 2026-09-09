@@ -96,6 +96,7 @@ modo_luces = "AUTO"
 modo_emergencia = False
 luces_on = False
 buzzer_enable = True
+ventilador_manual = None  # None = lo decide la temperatura
 
 temperatura = 0
 humedad = 0
@@ -149,6 +150,83 @@ def mover_puerta(angulo):
     elif angulo == CERRAR:
         lista_evento_puerta.append(["CLOSE" , datetime.now()])
 
+
+def set_puerta(abierta: bool) -> None:
+    global puerta_abierta
+    if abierta == puerta_abierta:
+        return
+    if not abierta and modo_emergencia:
+        print("[PUERTA] No se puede cerrar en EMERGENCIA")
+        return
+    puerta_abierta = abierta
+    lgpio.gpio_write(h, PIN_INDICADOR_PUERTA, 1 if abierta else 0)
+    mover_puerta(ABRIR if abierta else CERRAR)
+
+
+ALIASES_COMANDOS = {
+    "LUCES_ON": "ENCENDER_LUCES",
+    "LUCES_OFF": "APAGAR_LUCES",
+    "LUCES_AUTO": "MODO_AUTO",
+    "LUCES_MANUAL": "MODO_MANUAL",
+    "VENTILADOR_ON": "ACTIVAR_VENTILADOR",
+    "VENTILADOR_OFF": "DESACTIVAR_VENTILADOR",
+    "RESET_EMERGENCIA": "RESTABLECER",
+}
+
+_ultimo_cmd = ["", 0.0]
+
+
+def aplicar_comando(payload: str) -> None:
+    global modo_luces, luces_on, buzzer_enable, modo_emergencia
+    global ventilador_activo, ventilador_manual
+
+    comando = ALIASES_COMANDOS.get(payload.strip(), payload.strip())
+    ahora = time.time()
+    if comando == _ultimo_cmd[0] and ahora - _ultimo_cmd[1] < 1.0:
+        return
+    _ultimo_cmd[0] = comando
+    _ultimo_cmd[1] = ahora
+    print(f"[MQTT] Comando fisico: {comando}")
+
+    if comando == "ABRIR_PUERTA":
+        set_puerta(True)
+    elif comando == "CERRAR_PUERTA":
+        set_puerta(False)
+    elif comando == "ENCENDER_LUCES":
+        modo_luces = "MANUAL"
+        luces_on = True
+    elif comando == "APAGAR_LUCES":
+        modo_luces = "MANUAL"
+        luces_on = False
+    elif comando == "MODO_AUTO":
+        modo_luces = "AUTO"
+    elif comando == "MODO_MANUAL":
+        modo_luces = "MANUAL"
+    elif comando == "ACTIVAR_VENTILADOR":
+        ventilador_manual = True
+        ventilador_activo = True
+        lgpio.gpio_write(h, PIN_VENTILADOR, 1)
+        lgpio.gpio_write(h, PIN_INDICADOR_VENTILADOR, 1)
+    elif comando == "DESACTIVAR_VENTILADOR":
+        ventilador_manual = False
+        ventilador_activo = False
+        lgpio.gpio_write(h, PIN_VENTILADOR, 0)
+        lgpio.gpio_write(h, PIN_INDICADOR_VENTILADOR, 0)
+    elif comando == "SILENCIAR_ALARMA":
+        buzzer_enable = False
+        lgpio.gpio_write(h, PIN_BUZZER, 0)
+    elif comando == "RESTABLECER":
+        if gas_alto:
+            print("[MQTT] No se puede restablecer: gas/humo sigue alto")
+        else:
+            modo_emergencia = False
+            buzzer_enable = True
+            ventilador_manual = None
+            print("[MQTT] Emergencia restablecida")
+    else:
+        print(f"[MQTT] Comando desconocido: {comando}")
+
+
 #DEBOUNCE DE 200ms
 DEBOUNCE = 0.2
 
@@ -169,9 +247,7 @@ def boton1(chip, gpio, nivel, tiempo):
     if ahora - ultimo[BTN_PUERTA] >= DEBOUNCE:
 
         if puerta_abierta == False:
-            lgpio.gpio_write(h, PIN_INDICADOR_PUERTA, 1)
-            puerta_abierta = True
-            mover_puerta(ABRIR)
+            set_puerta(True)
 
         ultimo[BTN_PUERTA] = ahora
 
@@ -240,6 +316,7 @@ cb4 = lgpio.callback(h, BTN_REESTABLECER_ALERTA, lgpio.FALLING_EDGE, boton4)
 cb5 = lgpio.callback(h, BTN_TOOGLE_LUCES_MANUAL, lgpio.FALLING_EDGE, boton5)
 
 mqtt_pub = MqttPublisher()
+mqtt_pub.registrar_comando_callback(aplicar_comando)
 mqtt_pub.conectar()
 
 try:
@@ -251,28 +328,25 @@ try:
             humedad = dht.humidity
 
             if temperatura != None:
-                if temperatura > 30.0 or humedad > 70:
-                    lgpio.gpio_write(h, PIN_VENTILADOR, 1)
-                    lgpio.gpio_write(h, PIN_INDICADOR_VENTILADOR, 1)
-                    ventilador_activo = True
-
-                    if temperatura > 30.0:
-                        temperatura_alta = True
-
-                    if humedad > 70.0:
-                        humedad_alta = True
-
-                elif temperatura < 28.0 or humedad < 60:
-                    lgpio.gpio_write(h, PIN_VENTILADOR, 0)
-                    lgpio.gpio_write(h, PIN_INDICADOR_VENTILADOR, 0)
-                    ventilador_activo = False
+                if temperatura > 30.0:
+                    temperatura_alta = True
+                elif temperatura < 28.0:
                     temperatura_alta = False
 
-                    if temperatura < 28.0:
-                        temperatura_alta = False
+                if humedad is not None and humedad > 70.0:
+                    humedad_alta = True
+                elif humedad is not None and humedad < 60:
+                    humedad_alta = False
 
-                    if humedad < 60:
-                        humedad_alta = False
+                if ventilador_manual is None:
+                    if temperatura_alta or humedad_alta:
+                        lgpio.gpio_write(h, PIN_VENTILADOR, 1)
+                        lgpio.gpio_write(h, PIN_INDICADOR_VENTILADOR, 1)
+                        ventilador_activo = True
+                    else:
+                        lgpio.gpio_write(h, PIN_VENTILADOR, 0)
+                        lgpio.gpio_write(h, PIN_INDICADOR_VENTILADOR, 0)
+                        ventilador_activo = False
 
         except RuntimeError as e:
             # En Pi 5 el DHT falla mas seguido por timing; no saltar el resto de sensores
@@ -366,19 +440,13 @@ try:
             if distancia < 2.00 or distancia > 20.00:
                 if puerta_abierta:
                     if c_puerta == DELAY_PUERTA:
-                        lgpio.gpio_write(h, PIN_INDICADOR_PUERTA, 0)
-                        puerta_abierta = False
                         c_puerta = 0
-                        mover_puerta(CERRAR)
+                        set_puerta(False)
                     else:
                         c_puerta += 1
 
             elif distancia > 7.00 and distancia < 115.00:
-            
-                if puerta_abierta == False:
-                    lgpio.gpio_write(h, PIN_INDICADOR_PUERTA, 1)
-                    puerta_abierta = True
-                    mover_puerta(ABRIR)
+                set_puerta(True)
 
         else:
 
@@ -387,9 +455,7 @@ try:
             else:
                 lgpio.gpio_write(h, PIN_BUZZER, 0)
 
-            if puerta_abierta == False:
-                puerta_abierta = True
-                mover_puerta(ABRIR)
+            set_puerta(True)
 
 
 

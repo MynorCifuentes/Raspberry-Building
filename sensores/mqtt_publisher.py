@@ -23,6 +23,12 @@ TOPICS = {
     "estado_global": "edificio/estado/global",
 }
 
+# Dashboard publica en remoto; el Backend reenvia el comando canonico a actuadores
+TOPICS_COMANDO = (
+    "edificio/control/remoto",
+    "edificio/control/actuadores",
+)
+
 BROKER_HOST = os.getenv("MQTT_HOST", "broker.emqx.io")
 BROKER_PORT = int(os.getenv("MQTT_PORT", "1883"))
 
@@ -33,6 +39,31 @@ class MqttPublisher:
         self.port = port
         self.client = None
         self.conectado = False
+        self._comando_callback = None
+
+    def registrar_comando_callback(self, callback) -> None:
+        self._comando_callback = callback
+
+    def _on_connect(self, client, userdata, flags, reason_code, properties):
+        for topic in TOPICS_COMANDO:
+            client.subscribe(topic)
+            print(f"[MQTT] Sensores suscritos a {topic}")
+
+    def _on_message(self, client, userdata, msg):
+        if self._comando_callback is None:
+            return
+        if msg.topic not in TOPICS_COMANDO:
+            return
+        try:
+            payload = msg.payload.decode("utf-8").strip()
+        except Exception:
+            return
+        if not payload:
+            return
+        try:
+            self._comando_callback(payload)
+        except Exception as exc:
+            print(f"[MQTT] Error ejecutando comando '{payload}': {exc}")
 
     def conectar(self) -> bool:
         try:
@@ -43,6 +74,8 @@ class MqttPublisher:
 
         try:
             self.client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2)
+            self.client.on_connect = self._on_connect
+            self.client.on_message = self._on_message
             self.client.connect(self.host, self.port, 60)
             self.client.loop_start()
             self.conectado = True
