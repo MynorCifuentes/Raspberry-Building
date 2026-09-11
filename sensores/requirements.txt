@@ -1,1 +1,7 @@
--r ../requirements.txt
+RPLCD 
+adafruit-circuit
+python-dht 
+Adafruit-Blinka 
+lgpio 
+rpi-lgpio
+paho-mqtt
