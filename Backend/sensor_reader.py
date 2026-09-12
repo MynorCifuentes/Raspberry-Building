@@ -17,7 +17,6 @@ from pathlib import Path
 from config import (
     SENSOR_SOURCE,
     SENSORES_DATA_DIR,
-    UMBRAL_GAS_EMERGENCIA,
     UMBRAL_LUZ_BAJA,
 )
 
@@ -52,13 +51,6 @@ def _ultima_linea_numerica(ruta: Path) -> float | None:
     return None
 
 
-def _map_gas(valor: float) -> float:
-    """sensores/ escribe 0=ok, 1=alto; Backend usa umbrales analogicos."""
-    if valor in (0.0, 1.0):
-        return float(UMBRAL_GAS_EMERGENCIA + 50) if valor >= 1.0 else 100.0
-    return valor
-
-
 def _map_luz(valor: float) -> float:
     """sensores/ escribe 0=oscuro (luces ON), 1=claro; Backend usa umbral LDR."""
     if valor in (0.0, 1.0):
@@ -85,7 +77,7 @@ def leer_desde_archivos(data_dir: Path | None = None) -> dict | None:
     return {
         "temperatura": round(crudos["temperatura"], 1),
         "humedad": round(crudos["humedad"], 1),
-        "gas": round(_map_gas(crudos["gas"]), 1),
+        "gas": round(crudos["gas"], 1),
         "distancia": round(crudos["distancia"], 1),
         "luz": round(_map_luz(crudos["luz"]), 1),
         "fuente": "archivos",
