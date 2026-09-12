@@ -1,6 +1,6 @@
 
 
-const POLL_MS = 5000; // respaldo REST; lo en vivo llega por MQTT
+const POLL_MS = 5000; // respaldo REST hasta que MQTT entregue datos vivos
 
 const SENSOR_META = {
   temperatura: { label: "Temperatura", unit: "°C" },
@@ -37,6 +37,7 @@ const sparklines = {};
 let mainChart = null;
 let activeSensorTab = "temperatura";
 let activeHistoryTab = "eventos";
+let mqttEnVivo = false;
 
 // Tarjetas de sensores
 function buildSensorCards() {
@@ -150,6 +151,7 @@ function connectMqtt() {
 }
 
 function onMqttMessage(topic, texto) {
+  mqttEnVivo = true;
   pushTicker(topic, texto);
 
   const sensorKey = TOPIC_TO_SENSOR[topic];
@@ -307,8 +309,9 @@ function wireHistoryTabs() {
   });
 }
 
-// Respaldo REST (historial / arranque). Valores en vivo llegan por MQTT.
+// Respaldo REST (historial / arranque). En vivo manda MQTT; no pisar con Mongo.
 async function refreshTelemetry() {
+  if (mqttEnVivo) return;
   try {
     const [statusRes, latestRes, arm64Res] = await Promise.all([
       fetch("/api/status"),

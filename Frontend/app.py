@@ -125,6 +125,19 @@ def _map_arm64(doc):
     }
 
 
+def _estado_de_doc(doc):
+    if not doc:
+        return None
+    return doc.get("estado_global") or doc.get("estado_nuevo")
+
+
+def _map_event(doc):
+    doc = _strip_id(doc)
+    if doc and not doc.get("estado_global"):
+        doc["estado_global"] = doc.get("estado_nuevo") or "--"
+    return doc
+
+
 @app.route("/")
 def index():
     return render_template(
@@ -139,8 +152,11 @@ def index():
 def api_status():
     if USE_MOCK_DATA:
         return jsonify({"estado": random.choice(["NORMAL", "NORMAL", "ADVERTENCIA"])})
-    ultimo = db.events.find_one(sort=[("timestamp", -1)])
-    estado = ultimo["estado_global"] if ultimo else "NORMAL"
+    actual = db.system_status.find_one(sort=[("timestamp", -1)])
+    estado = _estado_de_doc(actual)
+    if not estado:
+        ultimo = db.events.find_one(sort=[("timestamp", -1)])
+        estado = _estado_de_doc(ultimo) or "NORMAL"
     return jsonify({"estado": estado})
 
 
@@ -167,7 +183,7 @@ def api_events():
     if USE_MOCK_DATA:
         return jsonify(_mock_events(limite))
     cursor = db.events.find().sort("timestamp", -1).limit(limite)
-    return jsonify([_strip_id(d) for d in cursor])
+    return jsonify([_map_event(d) for d in cursor])
 
 
 @app.route("/api/commands")
