@@ -95,6 +95,10 @@ class MqttPublisher:
         except Exception as exc:
             print(f"[MQTT] Error publicando {topic}: {exc}")
 
+    def publicar_comando(self, comando: str) -> None:
+        """Mismo topic que el dashboard, para que el Backend actualice el estado global."""
+        self._pub(TOPICS_COMANDO[0], comando)
+
     def publicar_ciclo(
         self,
         *,
