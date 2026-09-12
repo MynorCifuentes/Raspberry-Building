@@ -126,16 +126,20 @@ if __name__ == "__main__":
             state_machine.procesar_acceso(lectura["distancia"])
             state_machine.procesar_iluminacion(lectura["luz"])
 
-            mqtt.publicar_estado_puerta(state_machine.estado_puerta)
-            mqtt.publicar_estado_luces(state_machine.formato_luces())
-            mqtt.publicar_estado_ventilador(state_machine.estado_ventilador)
-            mqtt.publicar_estado_alarma(state_machine.estado_alarma)
-
             estado_global_actual = state_machine.obtener_estado_general()
 
-            if estado_global_actual != estado_global_anterior:
-                mqtt.publicar_estado_global(estado_global_actual)
+            # El hardware ya publica actuadores y estado global cada ciclo.
+            # Si el Backend los republica cada 5s, el dashboard parpadea
+            # entre el GPIO real y la copia atrasada de data/*.txt.
+            if lectura.get("fuente") != "archivos":
+                mqtt.publicar_estado_puerta(state_machine.estado_puerta)
+                mqtt.publicar_estado_luces(state_machine.formato_luces())
+                mqtt.publicar_estado_ventilador(state_machine.estado_ventilador)
+                mqtt.publicar_estado_alarma(state_machine.estado_alarma)
+                if estado_global_actual != estado_global_anterior:
+                    mqtt.publicar_estado_global(estado_global_actual)
 
+            if estado_global_actual != estado_global_anterior:
                 mongodb.guardar_evento(
                     "CAMBIO_ESTADO",
                     f"Estado cambio de {estado_global_anterior} a {estado_global_actual}",
@@ -146,7 +150,6 @@ if __name__ == "__main__":
                         "gas": lectura["gas"],
                     },
                 )
-
                 estado_global_anterior = estado_global_actual
 
             mongodb.actualizar_estado_sistema(
