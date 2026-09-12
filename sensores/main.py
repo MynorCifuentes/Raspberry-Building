@@ -286,17 +286,11 @@ def boton3(chip, gpio, nivel, tiempo):
         ultimo[BTN_SILENCIAR_BUZZER] = ahora    
             
 def boton4(chip, gpio, nivel, tiempo):
-    global modo_emergencia
     ahora = time.time()
 
     if ahora - ultimo[BTN_REESTABLECER_ALERTA] >= DEBOUNCE:
-        # Requerimiento: no volver a NORMAL si el gas sigue alto
-        if gas_alto:
-            print("[BOTON4] No se puede restablecer: gas/humo sigue alto")
-        else:
-            modo_emergencia = False
-            print("[BOTON4] Emergencia restablecida")
-
+        aplicar_comando("RESTABLECER")
+        mqtt_pub.publicar_comando("RESTABLECER")
         ultimo[BTN_REESTABLECER_ALERTA] = ahora
     
 
