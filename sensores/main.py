@@ -328,29 +328,32 @@ try:
 
         #DHT22--------------------------------
         try:
-            temperatura = dht.temperature
-            humedad = dht.humidity
+            t_leida = dht.temperature
+            h_leida = dht.humidity
 
-            if temperatura != None:
+            if t_leida is not None:
+                temperatura = t_leida
                 if temperatura > 30.0:
                     temperatura_alta = True
                 elif temperatura < 28.0:
                     temperatura_alta = False
 
-                if humedad is not None and humedad > 70.0:
+            if h_leida is not None:
+                humedad = h_leida
+                if humedad > 70.0:
                     humedad_alta = True
-                elif humedad is not None and humedad < 60:
+                elif humedad < 60:
                     humedad_alta = False
 
-                if ventilador_manual is None:
-                    if temperatura_alta or humedad_alta:
-                        lgpio.gpio_write(h, PIN_VENTILADOR, 1)
-                        lgpio.gpio_write(h, PIN_INDICADOR_VENTILADOR, 1)
-                        ventilador_activo = True
-                    else:
-                        lgpio.gpio_write(h, PIN_VENTILADOR, 0)
-                        lgpio.gpio_write(h, PIN_INDICADOR_VENTILADOR, 0)
-                        ventilador_activo = False
+            if ventilador_manual is None:
+                if temperatura_alta or humedad_alta:
+                    lgpio.gpio_write(h, PIN_VENTILADOR, 1)
+                    lgpio.gpio_write(h, PIN_INDICADOR_VENTILADOR, 1)
+                    ventilador_activo = True
+                else:
+                    lgpio.gpio_write(h, PIN_VENTILADOR, 0)
+                    lgpio.gpio_write(h, PIN_INDICADOR_VENTILADOR, 0)
+                    ventilador_activo = False
 
         except RuntimeError as e:
             # En Pi 5 el DHT falla mas seguido por timing; no saltar el resto de sensores
