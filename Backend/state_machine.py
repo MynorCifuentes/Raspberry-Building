@@ -60,18 +60,28 @@ def procesar_monitoreo_ambiental(temperatura, humedad):
 
 
 def procesar_deteccion_gas(nivel_gas):
-    """Gas critico => EMERGENCIA, alarma y apertura automatica de puerta."""
+    """Gas critico => EMERGENCIA, alarma y apertura automatica de puerta.
+
+    Maqueta (MQ-135 digital): 0=ok, 1=alto. Simulacion: umbrales en ppm.
+    """
     global estado_gas, estado_alarma, emergencia_latched, alarma_silenciada
 
     estado_anterior = estado_gas
 
-    if nivel_gas >= UMBRAL_GAS_EMERGENCIA:
+    if nivel_gas in (0, 1):
+        gas_critico = nivel_gas == 1
+        gas_advertencia = False
+    else:
+        gas_critico = nivel_gas >= UMBRAL_GAS_EMERGENCIA
+        gas_advertencia = nivel_gas >= UMBRAL_GAS_ALTO
+
+    if gas_critico:
         estado_gas = ESTADO_EMERGENCIA
         emergencia_latched = True
         if not alarma_silenciada:
             estado_alarma = "ON"
         abrir_puerta()
-    elif nivel_gas >= UMBRAL_GAS_ALTO:
+    elif gas_advertencia:
         estado_gas = ESTADO_ADVERTENCIA
         if not emergencia_latched:
             estado_alarma = "OFF"
