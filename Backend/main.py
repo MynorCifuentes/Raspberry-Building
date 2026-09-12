@@ -99,13 +99,17 @@ if __name__ == "__main__":
         while True:
             lectura = sensores.leer()
 
-            mqtt.publicar_sensores(
-                lectura["temperatura"],
-                lectura["humedad"],
-                lectura["gas"],
-                lectura["distancia"],
-                lectura["luz"],
-            )
+            # sensores/main.py ya publica edificio/sensores/* en vivo.
+            # Republicar desde data/*.txt (cada ~20s, gas/luz mapeados a ppm)
+            # pisa el dashboard y parece que gas y luz no cambian.
+            if lectura.get("fuente") != "archivos":
+                mqtt.publicar_sensores(
+                    lectura["temperatura"],
+                    lectura["humedad"],
+                    lectura["gas"],
+                    lectura["distancia"],
+                    lectura["luz"],
+                )
 
             mongodb.guardar_lectura_sensor(
                 lectura["temperatura"],
