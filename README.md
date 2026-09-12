@@ -143,6 +143,3 @@ Detalle: [docs/informe-tecnico.md](docs/informe-tecnico.md).
 5. Estado global NORMAL / ADVERTENCIA / EMERGENCIA.
 6. Panel físico (LCD 16x2 y botones).
 
-## Licencia y uso académico
-
-Proyecto de curso. El código y la documentación se entregan para la evaluación del Proyecto 1.
