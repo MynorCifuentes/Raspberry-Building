@@ -5,8 +5,9 @@ Fuentes (env SENSOR_SOURCE):
   - archivos : solo sensores/data/*.txt (generados por sensores/main.py)
   - sim      : valores random (modo demo sin hardware)
 
-En la Pi 5: deja corriendo sensores/main.py para que regenere los .txt
-y el Backend publicara esas lecturas por MQTT/Mongo.
+En la Pi 5: deja corriendo sensores/main.py para que regenere los .txt.
+El hardware publica sensores por MQTT; el Backend guarda en Mongo
+y solo publica sensores si la fuente es simulacion.
 """
 from __future__ import annotations
 
