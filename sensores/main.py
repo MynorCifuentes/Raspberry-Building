@@ -55,12 +55,15 @@ PINES_SALIDA = (
     PIN_INDICADOR_PUERTA,
     PIN_INDICADOR_VENTILADOR,
 )
-PINES_ENTRADA = (ECHO, LDR, MQ135)
+PINES_ENTRADA = (ECHO, LDR)
 
 for pin in PINES_SALIDA:
     lgpio.gpio_claim_output(h, pin, 0)
 for pin in PINES_ENTRADA:
     lgpio.gpio_claim_input(h, pin)
+# DO del MQ-135 es open-collector en muchos modulos; sin pull-up el pin
+# flota en LOW y el edificio entra en emergencia al encender.
+lgpio.gpio_claim_input(h, MQ135, lgpio.SET_PULL_UP)
 
 #DHT22 (use_pulseio=False: bitbang; PulseIn no es fiable en Pi 5)
 dht = adafruit_dht.DHT22(board.D4, use_pulseio=False)
@@ -111,6 +114,13 @@ ventilador_activo = False
 temperatura_alta = False
 humedad_alta = False
 gas_alto = False
+
+# LOW = gas alto. El modulo calienta en LOW; no latchar con 1 lectura.
+MQ135_CALENTAMIENTO_S = 60
+MQ135_CONFIRMAR = 5
+mq135_listo_desde = time.time() + MQ135_CALENTAMIENTO_S
+mq135_avisado = False
+gas_bajo_seguidas = 0
 
 ABRIR = 90
 CERRAR = 180
@@ -369,12 +379,24 @@ try:
             
 
         #MQ135---------------------------
-        if lgpio.gpio_read(h, MQ135):
+        mq_detecta = lgpio.gpio_read(h, MQ135) == 0
+
+        if time.time() < mq135_listo_desde:
+            if not mq135_avisado:
+                print(f"[MQ135] Calentando {MQ135_CALENTAMIENTO_S}s; se ignora el gas")
+                mq135_avisado = True
             gas = 0
             gas_alto = False
+            gas_bajo_seguidas = 0
+        elif mq_detecta:
+            gas_bajo_seguidas += 1
+            if gas_bajo_seguidas >= MQ135_CONFIRMAR:
+                gas = 1
+                gas_alto = True
         else:
-            gas = 1
-            gas_alto = True
+            gas_bajo_seguidas = 0
+            gas = 0
+            gas_alto = False
 
         #HC-SR04----------------------------
         lgpio.gpio_write(h, TRIG, 0)
