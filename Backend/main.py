@@ -80,6 +80,23 @@ def ejecutar_comando(comando):
         print(f"[COMANDO] Comando desconocido: {comando}")
 
 
+def on_estado_puerta_mqtt(estado):
+    """Sincroniza estado de puerta publicado por el hardware via MQTT.
+    Si el hardware abre la puerta por el sensor de proximidad (y no fue por comando
+    ni emergencia), registra el evento de apertura en MongoDB.
+    """
+    if estado == state_machine.PUERTA_ABIERTA:
+        if state_machine.registrar_apertura_sensor():
+            mongodb.guardar_evento_puerta(
+                distancia=None,
+                estado_global=state_machine.obtener_estado_general(),
+                origen="sensor_ultrasonico_mqtt",
+            )
+    elif estado == state_machine.PUERTA_CERRADA:
+        if not state_machine.en_emergencia():
+            state_machine.estado_puerta = state_machine.PUERTA_CERRADA
+
+
 if __name__ == "__main__":
     mqtt = MQTTHandler()
     mongodb = MongoDBHandler()
@@ -87,6 +104,7 @@ if __name__ == "__main__":
     sensores = SensorReader()
 
     mqtt.registrar_comando_callback(ejecutar_comando)
+    mqtt.registrar_puerta_callback(on_estado_puerta_mqtt)
     mqtt.conectar()
 
     estado_global_anterior = state_machine.obtener_estado_general()
@@ -123,10 +141,17 @@ if __name__ == "__main__":
                 lectura["temperatura"], lectura["humedad"]
             )
             state_machine.procesar_deteccion_gas(lectura["gas"])
-            state_machine.procesar_acceso(lectura["distancia"])
+            apertura_sensor = state_machine.procesar_acceso(lectura["distancia"])
             state_machine.procesar_iluminacion(lectura["luz"])
 
             estado_global_actual = state_machine.obtener_estado_general()
+
+            if apertura_sensor:
+                mongodb.guardar_evento_puerta(
+                    distancia=lectura["distancia"],
+                    estado_global=estado_global_actual,
+                    origen="sensor_ultrasonico",
+                )
 
             # El hardware ya publica actuadores y estado global cada ciclo.
             # Si el Backend los republica cada 5s, el dashboard parpadea
@@ -146,6 +171,7 @@ if __name__ == "__main__":
                     {
                         "estado_anterior": estado_global_anterior,
                         "estado_nuevo": estado_global_actual,
+                        "estado_global": estado_global_actual,
                         "temperatura": lectura["temperatura"],
                         "gas": lectura["gas"],
                     },
