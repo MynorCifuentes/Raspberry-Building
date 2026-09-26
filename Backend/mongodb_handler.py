@@ -6,7 +6,7 @@ import pymongo
 from dotenv import load_dotenv
 from config import COLECCIONES
 
-# .env vive en Backend/ (aunque se ejecute desde otra carpeta)
+
 load_dotenv(Path(__file__).resolve().parent / ".env")
 load_dotenv()
 
