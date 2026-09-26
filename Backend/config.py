@@ -72,7 +72,7 @@ INTERVALO_LECTURA = 5
 # Intervalo para generar datos.txt para ARM64 (cada N ciclos / mín. 20 lecturas)
 INTERVALO_ARM64 = 20
 
-# Rutas del módulo ARM64 (binario nativo en la Raspberry Pi 5)
+# Rutas del módulo ARM64
 _REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 ARM64_DIR = os.getenv("ARM64_DIR", os.path.join(_REPO_ROOT, "arm64"))
 ARM64_BIN = os.getenv("ARM64_BIN", os.path.join(ARM64_DIR, "arm64_stats"))
@@ -80,6 +80,8 @@ ARM64_TIMEOUT = int(os.getenv("ARM64_TIMEOUT", "10"))
 
 # Fuente de sensores: auto | archivos | sim
 # auto = lee sensores/data/*.txt y si fallan usa simulacion
+# archivos = lee sensores/data/*.txt y si fallan lanza error
+# sim = genera datos aleatorios de sensores
 SENSOR_SOURCE = os.getenv("SENSOR_SOURCE", "auto").strip().lower()
 SENSORES_DATA_DIR = os.getenv(
     "SENSORES_DATA_DIR",

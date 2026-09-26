@@ -8,6 +8,7 @@ class MQTTHandler:
         self.client.on_connect = self._on_connect
         self.client.on_message = self._on_message
         self._comando_callback = None
+        self._puerta_callback = None
 
     def _on_connect(self, client, userdata, flags, reason_code, properties):
         print(f"[MQTT] Conectado al broker {BROKER_HOST}:{BROKER_PORT}")
@@ -21,6 +22,8 @@ class MQTTHandler:
 
         if topic == TOPICS["control_remoto"] and self._comando_callback:
             self._comando_callback(payload)
+        elif topic == TOPICS["actuador_puerta"] and self._puerta_callback:
+            self._puerta_callback(payload)
 
     def conectar(self):
         print(f"[MQTT] Conectando a {BROKER_HOST}:{BROKER_PORT}...")
@@ -34,6 +37,9 @@ class MQTTHandler:
 
     def registrar_comando_callback(self, callback):
         self._comando_callback = callback
+
+    def registrar_puerta_callback(self, callback):
+        self._puerta_callback = callback
 
     # publicación
 

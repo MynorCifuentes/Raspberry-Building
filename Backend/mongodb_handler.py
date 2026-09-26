@@ -6,7 +6,7 @@ import pymongo
 from dotenv import load_dotenv
 from config import COLECCIONES
 
-# .env vive en Backend/ (aunque se ejecute desde otra carpeta)
+
 load_dotenv(Path(__file__).resolve().parent / ".env")
 load_dotenv()
 
@@ -47,6 +47,21 @@ class MongoDBHandler:
             doc.update(detalles)
         self.db[COLECCIONES["eventos"]].insert_one(doc)
         print(f"[MONGO] Evento guardado: {tipo} - {descripcion}")
+
+    def guardar_evento_puerta(self, distancia=None, estado_global="NORMAL", origen="sensor_ultrasonico"):
+        detalles = {
+            "estado_global": estado_global,
+            "origen": origen,
+        }
+        if distancia is not None:
+            detalles["distancia"] = distancia
+        descripcion = (
+            f"Apertura automatica de puerta por sensor de proximidad ({distancia} cm)"
+            if distancia is not None
+            else "Apertura automatica de puerta por sensor de proximidad"
+        )
+        self.guardar_evento("PUERTA_ABIERTA", descripcion, detalles)
+
 
     # Comandos
     def guardar_comando(self, comando, origen="dashboard"):

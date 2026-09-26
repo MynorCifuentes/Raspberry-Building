@@ -101,17 +101,44 @@ def procesar_deteccion_gas(nivel_gas):
 
 
 def procesar_acceso(distancia):
-    """En emergencia la puerta permanece abierta (evacuacion)."""
+    """En emergencia la puerta permanece abierta (evacuacion).
+    Retorna True unicamente cuando ocurre una nueva apertura automatica
+    por deteccion del sensor de proximidad (transicion CERRADA -> ABIERTA).
+    """
     global estado_puerta
 
     if en_emergencia():
         estado_puerta = PUERTA_ABIERTA
-        return
+        return False
 
     if distancia <= UMBRAL_DISTANCIA_PUERTA:
-        estado_puerta = PUERTA_ABIERTA
+        if estado_puerta != PUERTA_ABIERTA:
+            estado_puerta = PUERTA_ABIERTA
+            print(f"[STATE] Puerta abierta por sensor de proximidad ({distancia} cm)")
+            return True
     else:
-        estado_puerta = PUERTA_CERRADA
+        if estado_puerta != PUERTA_CERRADA:
+            estado_puerta = PUERTA_CERRADA
+            print(f"[STATE] Puerta cerrada automaticamente ({distancia} cm)")
+
+    return False
+
+
+def registrar_apertura_sensor(distancia=None):
+    """Registra la apertura de la puerta por sensor si estaba cerrada."""
+    global estado_puerta
+
+    if en_emergencia():
+        estado_puerta = PUERTA_ABIERTA
+        return False
+
+    if estado_puerta != PUERTA_ABIERTA:
+        estado_puerta = PUERTA_ABIERTA
+        dist_str = f" ({distancia} cm)" if distancia is not None else ""
+        print(f"[STATE] Puerta abierta por sensor de proximidad{dist_str}")
+        return True
+
+    return False
 
 
 def procesar_iluminacion(nivel_luz):
